@@ -17,6 +17,8 @@ import {
   saveMyGoal
 } from '../services/api';
 
+import CoachRoster from '../components/CoachRoster';
+
 type Role = 'Player' | 'Coach';
 type Metric =
   | 'Squat'
@@ -202,7 +204,6 @@ const [registerLoading,setRegisterLoading]=useState(false);
     Partial<Record<Metric,number>>
   >({});
 
-  const [search,setSearch]=useState('');
   const [inviteEmail,setInviteEmail]=useState('');
   const [teamName,setTeamName]=useState('');
   const [teamSport,setTeamSport]=useState('Football');
@@ -216,7 +217,6 @@ const [registerLoading,setRegisterLoading]=useState(false);
   ]);
   const [announcement,setAnnouncement]=useState('');
   const [pending,setPending]=useState(7);
-  const [selectedPlayer,setSelectedPlayer]=useState('Thomas Cerruti');
 
   const latest=useMemo(()=>
     Object.fromEntries(
@@ -961,37 +961,15 @@ async function loadPlayerPerformanceData(
       </Text>
     </Card>;
 
-  const roster=
-    <Card title="Team Roster">
-      <Field label="Search players" value={search} onChange={setSearch}/>
-
-      <ScrollView horizontal>
-        <View style={{minWidth:600}}>
-          <View style={[s.tableRow,s.tableHeader]}>
-            {['Name','Pos','Grade','Squat','Bench','Vert','40'].map(h=>
-              <Text key={h} style={[s.tableCell,s.bodyBold]}>{h}</Text>
-            )}
-          </View>
-
-          {rosterSeed
-            .filter(p=>p.name.toLowerCase().includes(search.toLowerCase()))
-            .map(p=>
-              <TouchableOpacity
-                key={p.name}
-                onPress={()=>{
-                  setSelectedPlayer(p.name);
-                  setPage('Player Details');
-                }}
-                style={s.tableRow}
-              >
-                {[p.name,p.pos,p.grade,p.squat,p.bench,p.vert,p.dash].map((v,i)=>
-                  <Text key={i} style={s.tableCell}>{v}</Text>
-                )}
-              </TouchableOpacity>
-            )}
-        </View>
-      </ScrollView>
-    </Card>;
+  const roster = (
+    <CoachRoster
+      token={token}
+      teams={teams}
+      selectedTeamId={selectedTeamId}
+      onSelectTeam={handleSelectTeam}
+      onCreateTeam={() => setPage('Team')}
+    />
+  );
 
     if(showWelcome)
   return <SafeAreaView style={s.welcomeScreen}>
@@ -1557,22 +1535,6 @@ async function loadPlayerPerformanceData(
 
           {page==='Roster'&&roster}
 
-          {page==='Player Details'&&
-            <Card title="Player Details">
-              <Text style={s.playerName}>{selectedPlayer}</Text>
-
-              <Text style={s.muted}>
-                Selected from demo roster.
-              </Text>
-
-              <Btn
-                title="Back to Roster"
-                outline
-                onPress={()=>setPage('Roster')}
-              />
-            </Card>
-          }
-
           {page==='Testing'&&<>
             <Text style={s.muted}>
               Testing Day Mode • Enter a demo result
@@ -1622,7 +1584,7 @@ async function loadPlayerPerformanceData(
           {page==='Reports'&&
             <Card title="Reports">
               <Text style={s.muted}>
-                Report export requires backend integration. Current demo data is shown on the Dashboard and Roster.
+                Report export requires backend integration. Performance analytics on the Dashboard are still demo data.
               </Text>
             </Card>
           }
