@@ -23,7 +23,7 @@ const db = new Pool({
 // Our SQL schema file.
 const schemaPath = path.join(
   __dirname,
-  "../database/schema.sql"
+  "schema.sql"
 );
 
 // Log database connection problems.
