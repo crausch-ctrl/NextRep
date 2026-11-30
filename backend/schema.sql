@@ -169,3 +169,32 @@ CREATE TABLE IF NOT EXISTS invitations (
         REFERENCES users(id)
         ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS roster_entries (
+    id SERIAL PRIMARY KEY,
+    team_id INTEGER NOT NULL,
+    user_id INTEGER,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    jersey_number TEXT,
+    position TEXT,
+    height NUMERIC,
+    weight NUMERIC,
+    class_year TEXT,
+    hometown TEXT,
+    high_school TEXT,
+    source_url TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (team_id)
+        REFERENCES teams(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE SET NULL,
+
+    UNIQUE(team_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS roster_entries_team_idx
+ON roster_entries(team_id);
