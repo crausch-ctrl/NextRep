@@ -12,12 +12,23 @@ const profileController =
 const performanceController =
   require("./controllers/performanceController");
 
+  const rosterController =
+    require("./controllers/rosterController");
+
 const app = express();
 
 const PORT = process.env.PORT || 3000;
 
 
 app.use(cors());
+app.use(
+    "/teams/:teamId/roster",
+    express.json({ limit: "512kb" })
+);
+
+app.use(express.json());
+
+
 app.use(express.json());
 
 
@@ -169,7 +180,35 @@ app.get(
   teamController.getTeamMembers
 );
 
+// --------------------
+// Coach Roster Routes
+// --------------------
 
+
+// --------------------
+// Coach Roster
+// --------------------
+
+app.get(
+    "/teams/:teamId/roster",
+    requireAuth,
+    requireRole("coach"),
+    rosterController.getRoster
+);
+
+app.post(
+    "/teams/:teamId/roster/preview",
+    requireAuth,
+    requireRole("coach"),
+    rosterController.previewRoster
+);
+
+app.post(
+    "/teams/:teamId/roster/import",
+    requireAuth,
+    requireRole("coach"),
+    rosterController.saveRoster
+);
 // --------------------
 // Start server
 // --------------------
