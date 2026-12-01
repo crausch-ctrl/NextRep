@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -17,6 +17,7 @@ import {
   saveMyGoal
 } from '../services/api';
 
+import type { TeamInvitation } from '../services/api';
 import CoachRoster from '../components/CoachRoster';
 
 type Role = 'Player' | 'Coach';
@@ -58,19 +59,6 @@ type Team = {
   name: string;
   sport: string | null;
   created_at?: string;
-};
-
-type TeamInvitation = {
-  id: number;
-  team_id: number;
-  email: string;
-  status: string;
-  created_at: string;
-  expires_at: string;
-  team_name: string;
-  team_sport: string | null;
-  coach_first_name: string;
-  coach_last_name: string;
 };
 
 type TeamMember = {
@@ -209,6 +197,15 @@ const [registerLoading,setRegisterLoading]=useState(false);
   const [teamSport,setTeamSport]=useState('Football');
   const [teams,setTeams]=useState<Team[]>([]);
   const [teamInvitations,setTeamInvitations]=useState<TeamInvitation[]>([]);
+
+  // Private invitation codes are held only in temporary component state.
+  const [claimCodes, setClaimCodes] = useState<Record<number, string>>({});
+  const [invitationError, setInvitationError] = useState('');
+  const [invitationSuccess, setInvitationSuccess] = useState('');
+
+  // Prevent overlapping requests and stale updates after logout.
+  const invitationSession = useRef(0);
+  const invitationRequestBusy = useRef(false);
   const [teamMembers,setTeamMembers]=useState<TeamMember[]>([]);
   const [selectedTeamId,setSelectedTeamId]=useState<number|null>(null);
   const [teamLoading,setTeamLoading]=useState(false);
@@ -426,7 +423,7 @@ async function loadPlayerPerformanceData(
       setInviteEmail('');
 
       Alert.alert(
-        'Invitation Sent',
+        'Invitation Created',
         `Invitation created for ${invitation.email}.`
       );
 
@@ -443,38 +440,116 @@ async function loadPlayerPerformanceData(
     }
   }
 
-  async function handleAcceptInvitation(inviteId:number){
-    try{
-      setTeamLoading(true);
+  // Retrieve player teams and pending invitations together.
+  async function refreshPlayerTeamData(authToken: string, session: number) {
+    const [userTeams, invitations] = await Promise.all([
+      getMyTeams(authToken),
+      getMyInvitations(authToken)
+    ]);
 
-      await acceptTeamInvitation(
-        token,
-        inviteId
-      );
+    if (session !== invitationSession.current) return;
 
-      const [userTeams,invitations]=await Promise.all([
-        getMyTeams(token),
-        getMyInvitations(token)
-      ]);
+    setTeams(userTeams);
+    setTeamInvitations(invitations);
+    setSelectedTeamId(previous =>
+      userTeams.some(team => team.id === previous)
+        ? previous
+        : userTeams[0]?.id ?? null
+    );
 
-      setTeams(userTeams);
-      setTeamInvitations(invitations);
+    // Keep only codes for invitations that are still pending.
+    setClaimCodes(previous => {
+      const updated: Record<number, string> = {};
+      for (const invitation of invitations) {
+        if (previous[invitation.id]) {
+          updated[invitation.id] = previous[invitation.id];
+        }
+      }
+      return updated;
+    });
+  }
 
-      Alert.alert(
-        'Invitation Accepted',
-        'You are now a member of the team.'
-      );
+  async function handleRefreshInvitations() {
+    if (!token || teamLoading || invitationRequestBusy.current) return;
 
-    }catch(error){
-      const message=
-        error instanceof Error
-          ?error.message
-          :'Could not accept invitation';
+    const session = invitationSession.current;
+    invitationRequestBusy.current = true;
+    setTeamLoading(true);
+    setInvitationError('');
 
-      Alert.alert('Invitation Error',message);
+    try {
+      await refreshPlayerTeamData(token, session);
+    } catch (error) {
+      if (session === invitationSession.current) {
+        setInvitationError(error instanceof Error
+          ? error.message : 'Could not refresh invitations');
+      }
+    } finally {
+      if (session === invitationSession.current) {
+        invitationRequestBusy.current = false;
+        setTeamLoading(false);
+      }
+    }
+  }
 
-    }finally{
-      setTeamLoading(false);
+  // Accept ordinary team invitations or roster-linked invitations.
+  async function handleAcceptInvitation(inviteId: number) {
+    if (!token || teamLoading || invitationRequestBusy.current) return;
+
+    setInvitationError('');
+    setInvitationSuccess('');
+
+    const invitation = teamInvitations.find(item => item.id === inviteId);
+    if (!invitation) {
+      setInvitationError('Invitation could not be found.');
+      return;
+    }
+
+    const requiresCode = invitation.requires_claim_code || invitation.roster_entry_id != null;
+    const claimToken = requiresCode ? (claimCodes[inviteId] ?? '').trim() : null;
+
+    if (requiresCode && (!claimToken || !/^[a-f0-9]{64}$/.test(claimToken))) {
+      setInvitationError('Enter the complete invitation code provided by your coach.');
+      return;
+    }
+
+    const session = invitationSession.current;
+    invitationRequestBusy.current = true;
+    setTeamLoading(true);
+
+    try {
+      const result = await acceptTeamInvitation(token, inviteId, claimToken);
+      if (session !== invitationSession.current) return;
+
+      // Acceptance has already succeeded in the backend transaction.
+      setTeamInvitations(previous => previous.filter(item => item.id !== inviteId));
+      setClaimCodes(previous => {
+        const updated = { ...previous };
+        delete updated[inviteId];
+        return updated;
+      });
+      setInvitationSuccess(result.accountLinked
+        ? 'Invitation accepted! Your account is now connected to the team roster.'
+        : 'Invitation accepted! You are now a member of the team.');
+
+      // A refresh failure must not be reported as a failed acceptance.
+      try {
+        await refreshPlayerTeamData(token, session);
+      } catch {
+        if (session === invitationSession.current) {
+          setInvitationError('Invitation accepted, but team information could not refresh. Use Refresh Invitations.');
+        }
+      }
+    } catch (error) {
+      if (session === invitationSession.current) {
+        setInvitationError(error instanceof Error
+          ? error.message : 'Could not accept invitation');
+      }
+    } finally {
+      if (session === invitationSession.current) {
+        invitationRequestBusy.current = false;
+        setTeamLoading(false);
+      }
     }
   }
 
@@ -594,6 +669,12 @@ async function loadPlayerPerformanceData(
   }
 }
   function handleLogout(){
+    invitationSession.current += 1;
+    invitationRequestBusy.current = false;
+    setTeamLoading(false);
+    setClaimCodes({});
+    setInvitationError('');
+    setInvitationSuccess('');
     setLogged(false);
     setPassword('');
     setToken('');
@@ -1210,76 +1291,111 @@ async function loadPlayerPerformanceData(
           </>}
           {page==='Team'&&<>
             <Card title="My Team">
-              {teamLoading&&
-                <Text style={s.muted}>
-                  Loading team information...
+              <TouchableOpacity
+                style={[s.smallButton, teamLoading && {opacity:0.5}]}
+                disabled={teamLoading}
+                onPress={handleRefreshInvitations}
+              >
+                <Text style={s.smallButtonText}>
+                  {teamLoading ? 'Loading...' : 'Refresh Invitations'}
                 </Text>
-              }
+              </TouchableOpacity>
 
-              {!teamLoading&&teamInvitations.length>0&&<>
+              {teamLoading && <Text style={s.muted}>
+                Loading team information...
+              </Text>}
+
+              {!!invitationSuccess && <View style={s.invitationSuccessBox}>
+                <Text style={{color:'#166534',fontWeight:'600'}}>
+                  {invitationSuccess}
+                </Text>
+              </View>}
+
+              {!!invitationError && <View style={s.invitationErrorBox}>
+                <Text style={{color:'#b91c1c',fontWeight:'600'}}>
+                  {invitationError}
+                </Text>
+              </View>}
+
+              {teamInvitations.length>0 && <>
                 <Text style={s.playerName}>
-                  Pending Invitations
+                  Pending Invitations ({teamInvitations.length})
                 </Text>
 
-                {teamInvitations.map(invitation=>
-                  <View key={invitation.id} style={s.activity}>
-                    <View style={{flex:1}}>
-                      <Text style={s.bodyBold}>
-                        {invitation.team_name}
-                      </Text>
-
+                {teamInvitations.map(invitation => {
+                  const requiresCode = invitation.requires_claim_code || invitation.roster_entry_id != null;
+                  const code = claimCodes[invitation.id] ?? '';
+                  const disabled = teamLoading || (requiresCode && !code.trim());
+                  return (
+                    <View key={invitation.id} style={s.rosterInvitationCard}>
+                      <Text style={s.bodyBold}>{invitation.team_name}</Text>
                       <Text style={s.muted}>
                         Invited by {invitation.coach_first_name} {invitation.coach_last_name}
                       </Text>
-
                       <Text style={s.muted}>
-                        Expires: {invitation.expires_at}
+                        Expires: {new Date(invitation.expires_at).toLocaleString()}
                       </Text>
-                    </View>
 
-                    <TouchableOpacity
-                      style={s.smallButton}
-                      onPress={()=>
-                        handleAcceptInvitation(invitation.id)
-                      }
-                    >
-                      <Text style={s.smallButtonText}>
-                        Accept
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
+                      {requiresCode && <View style={s.rosterClaimBox}>
+                        <Text style={s.bodyBold}>Connect Your Player Account</Text>
+                        <Text style={{fontSize:16,fontWeight:'700',color:MAROON}}>
+                          {invitation.roster_first_name} {invitation.roster_last_name}
+                          {invitation.roster_jersey_number != null
+                            ? ` — #${invitation.roster_jersey_number}` : ''}
+                        </Text>
+                        <Text style={s.muted}>
+                          This invitation connects your NextRep account to the athlete listed above.
+                        </Text>
+                        <Text style={s.bodyBold}>Private Invitation Code</Text>
+                        <TextInput
+                          style={s.input}
+                          placeholder="Paste code from your coach"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          secureTextEntry
+                          maxLength={128}
+                          editable={!teamLoading}
+                          value={code}
+                          onChangeText={value => {
+                            setClaimCodes(previous => ({...previous, [invitation.id]: value}));
+                            setInvitationError('');
+                          }}
+                        />
+                        <Text style={s.muted}>
+                          Your coach must provide this private code. Do not share it with other players.
+                        </Text>
+                      </View>}
+
+                      <TouchableOpacity
+                        style={[s.smallButton, disabled && {opacity:0.5}]}
+                        disabled={disabled}
+                        onPress={() => handleAcceptInvitation(invitation.id)}
+                      >
+                        <Text style={s.smallButtonText}>
+                          {requiresCode ? 'Accept & Link Account' : 'Accept Invitation'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
               </>}
 
-              {!teamLoading&&teams.length>0&&<>
-                <Text style={s.playerName}>
-                  My Teams
-                </Text>
-
-                {teams.map(team=>
+              {teams.length>0 && <>
+                <Text style={s.playerName}>My Teams</Text>
+                {teams.map(team => (
                   <View key={team.id} style={s.activity}>
-                    <View>
-                      <Text style={s.bodyBold}>
-                        {team.name}
-                      </Text>
-
-                      <Text style={s.muted}>
-                        {team.sport||'Sport not set'}
-                      </Text>
+                    <View style={{flex:1}}>
+                      <Text style={s.bodyBold}>{team.name}</Text>
+                      <Text style={s.muted}>{team.sport || 'Sport not set'}</Text>
                     </View>
-
-                    <Text style={s.positive}>
-                      ✓ Team Member
-                    </Text>
+                    <Text style={s.positive}>✓ Team Member</Text>
                   </View>
-                )}
+                ))}
               </>}
 
-              {!teamLoading&&
-                teams.length===0&&
-                teamInvitations.length===0&&
+              {!teamLoading && !invitationError && teams.length===0 && teamInvitations.length===0 &&
                 <Text style={s.muted}>
-                  You do not have any team invitations yet.
+                  You do not have any team memberships or pending invitations yet. Ask your coach to invite you.
                 </Text>
               }
             </Card>
@@ -1488,7 +1604,7 @@ async function loadPlayerPerformanceData(
                 />
 
                 <Btn
-                  title="Send Invitation"
+                  title="Create Invitation"
                   onPress={handleInvitePlayer}
                 />
               </Card>
@@ -1636,6 +1752,10 @@ async function loadPlayerPerformanceData(
 }
 
 const s=StyleSheet.create({
+  rosterInvitationCard:{backgroundColor:'white',borderWidth:1,borderColor:'#e6e8ed',borderRadius:12,padding:16,gap:10,marginBottom:10},
+  rosterClaimBox:{backgroundColor:'#f8fafc',borderWidth:1,borderColor:'#d5d9e1',borderRadius:9,padding:12,gap:10},
+  invitationSuccessBox:{backgroundColor:'#f0fdf4',borderWidth:1,borderColor:'#bbf7d0',borderRadius:9,padding:12},
+  invitationErrorBox:{backgroundColor:'#fef2f2',borderWidth:1,borderColor:'#fecaca',borderRadius:9,padding:12},
   app:{flex:1,backgroundColor:'#f4f5f7'},
   shell:{flex:1},
   sidebar:{backgroundColor:'#22262b',padding:13,gap:12},

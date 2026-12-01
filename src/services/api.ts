@@ -13,6 +13,59 @@ async function readJson(response:Response){
 
   return data;
 }
+// ------------------------------------
+// Team invitation types
+// ------------------------------------
+
+export type CreatedInvitation = {
+  id: number;
+  teamId: number;
+  teamName: string;
+  email: string;
+  status: 'pending';
+  expiresAt: string;
+
+  rosterEntryId: number | null;
+
+  requiresClaimCode: boolean;
+
+  claimToken: string | null;
+};
+
+
+export type TeamInvitation = {
+  id: number;
+  team_id: number;
+  email: string;
+  status: string;
+  created_at: string;
+  expires_at: string;
+
+  team_name: string;
+  team_sport: string | null;
+
+  coach_first_name: string;
+  coach_last_name: string;
+
+  roster_entry_id: number | null;
+
+  requires_claim_code: boolean;
+
+  roster_first_name: string | null;
+  roster_last_name: string | null;
+  roster_jersey_number: string | null;
+};
+
+
+export type InvitationAcceptance = {
+  teamId: number;
+
+  rosterEntryId: number | null;
+
+  status: 'accepted';
+
+  accountLinked: boolean;
+};
 
 export async function login(
   email:string,
@@ -101,59 +154,101 @@ export async function getMyTeams(token:string){
   return data.teams;
 }
 
+// ------------------------------------
+// Invite a player to a team
+// ------------------------------------
+
 export async function inviteToTeam(
-  token:string,
-  teamId:number,
-  email:string
-){
-  const response=await fetch(
+  token: string,
+  teamId: number,
+  email: string,
+  rosterEntryId: number | null = null
+): Promise<CreatedInvitation> {
+
+  const response = await fetch(
+
     `${API_URL}/teams/${teamId}/invitations`,
+
     {
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        Authorization:`Bearer ${token}`
+      method: 'POST',
+
+      headers: {
+        'Content-Type': 'application/json',
+
+        Authorization: `Bearer ${token}`
       },
-      body:JSON.stringify({
-        email
+
+      body: JSON.stringify({
+        email,
+
+        rosterEntryId
       })
     }
   );
 
-  const data=await readJson(response);
+  const data = await readJson(response);
+
   return data.invitation;
 }
 
-export async function getMyInvitations(token:string){
-  const response=await fetch(
+// ------------------------------------
+// Get the current user's invitations
+// ------------------------------------
+
+export async function getMyInvitations(
+  token: string
+): Promise<TeamInvitation[]> {
+
+  const response = await fetch(
+
     `${API_URL}/invitations/mine`,
+
     {
-      method:'GET',
-      headers:{
-        Authorization:`Bearer ${token}`
+      method: 'GET',
+
+      headers: {
+        Authorization: `Bearer ${token}`
       }
     }
   );
 
-  const data=await readJson(response);
+  const data = await readJson(response);
+
   return data.invitations;
 }
 
+// ------------------------------------
+// Accept an invitation
+// ------------------------------------
+
 export async function acceptTeamInvitation(
-  token:string,
-  inviteId:number
-){
-  const response=await fetch(
+  token: string,
+  inviteId: number,
+  claimToken: string | null = null
+): Promise<InvitationAcceptance> {
+
+  const response = await fetch(
+
     `${API_URL}/invitations/${inviteId}/accept`,
+
     {
-      method:'POST',
-      headers:{
-        Authorization:`Bearer ${token}`
-      }
+      method: 'POST',
+
+      headers: {
+
+        'Content-Type': 'application/json',
+
+        Authorization: `Bearer ${token}`
+      },
+
+      body: JSON.stringify({
+        claimToken
+      })
     }
   );
 
-  const data=await readJson(response);
+  const data = await readJson(response);
+
   return data.result;
 }
 

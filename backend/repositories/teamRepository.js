@@ -1,4 +1,55 @@
 const { db } = require("../database");
+const crypto = require("node:crypto");
+
+function httpError(status, message) {
+  const error = new Error(message);
+  error.status = status;
+
+  return error;
+}
+
+// ------------------------------------
+// Verify a private invitation code
+// ------------------------------------
+
+function verifyClaimToken(
+  token,
+  storedHash
+) {
+  if (
+    typeof token !== "string" ||
+    typeof storedHash !== "string"
+  ) {
+    return false;
+  }
+
+  const cleanToken =
+    token.trim();
+
+  if (
+    !/^[a-f0-9]{64}$/.test(cleanToken) ||
+    !/^[a-f0-9]{64}$/.test(storedHash)
+  ) {
+    return false;
+  }
+
+  const submittedHash =
+    crypto
+      .createHash("sha256")
+      .update(cleanToken)
+      .digest();
+
+  const expectedHash =
+    Buffer.from(
+      storedHash,
+      "hex"
+    );
+
+  return crypto.timingSafeEqual(
+    submittedHash,
+    expectedHash
+  );
+}
 
 // ------------------------------------
 // Create a team
@@ -171,12 +222,31 @@ async function findActiveInvitation(
 // Create invitation
 // ------------------------------------
 
+\// ------------------------------------
+// Create invitation
+// ------------------------------------
+
 async function createInvitation(
   teamId,
   email,
   invitedBy,
-  expiresAt
+  expiresAt,
+  rosterEntryId = null,
+  claimTokenHash = null
 ) {
+
+  // Roster invitations must include a code hash.
+  // Ordinary invitations can leave both null.
+
+  if (
+    (rosterEntryId === null) !==
+    (claimTokenHash === null)
+  ) {
+    throw new Error(
+      "Roster entry and claim token hash must be provided together"
+    );
+  }
+
   const result = await db.query(
     `
     INSERT INTO invitations
@@ -185,7 +255,9 @@ async function createInvitation(
       email,
       invited_by,
       status,
-      expires_at
+      expires_at,
+      roster_entry_id,
+      claim_token_hash
     )
 
     VALUES (
@@ -193,7 +265,9 @@ async function createInvitation(
       $2,
       $3,
       'pending',
-      $4
+      $4,
+      $5,
+      $6
     )
 
     RETURNING id
@@ -202,7 +276,9 @@ async function createInvitation(
       teamId,
       email,
       invitedBy,
-      expiresAt
+      expiresAt,
+      rosterEntryId,
+      claimTokenHash
     ]
   );
 
@@ -211,6 +287,9 @@ async function createInvitation(
   };
 }
 
+// ------------------------------------
+// Find invitations for an email
+// ------------------------------------
 
 // ------------------------------------
 // Find invitations for an email
@@ -228,12 +307,27 @@ async function findInvitationsForEmail(
       invitations.status,
       invitations.created_at,
       invitations.expires_at,
+      invitations.roster_entry_id,
+
+      (
+        invitations.claim_token_hash
+        IS NOT NULL
+      ) AS requires_claim_code,
 
       teams.name AS team_name,
       teams.sport AS team_sport,
 
       users.first_name AS coach_first_name,
-      users.last_name AS coach_last_name
+      users.last_name AS coach_last_name,
+
+      roster_entries.first_name
+        AS roster_first_name,
+
+      roster_entries.last_name
+        AS roster_last_name,
+
+      roster_entries.jersey_number
+        AS roster_jersey_number
 
     FROM invitations
 
@@ -244,6 +338,13 @@ async function findInvitationsForEmail(
     JOIN users
       ON invitations.invited_by =
          users.id
+
+    LEFT JOIN roster_entries
+      ON invitations.roster_entry_id =
+         roster_entries.id
+
+      AND invitations.team_id =
+          roster_entries.team_id
 
     WHERE LOWER(invitations.email) =
           LOWER($1)
@@ -301,52 +402,287 @@ async function findPendingInvitation(
 // Accept invitation
 // ------------------------------------
 
+// ------------------------------------
+// Securely accept an invitation
+// and link a roster account
+// ------------------------------------
+
 async function acceptInvitation(
   inviteId,
   userId,
-  teamId
+  claimToken = null
 ) {
-  const client =
-    await db.connect();
+
+  const client = await db.connect();
 
   try {
+
     await client.query("BEGIN");
 
-    await client.query(
-      `
-      INSERT INTO team_memberships
-      (
-        user_id,
-        team_id
-      )
-      VALUES ($1, $2)
 
-      ON CONFLICT (user_id, team_id)
-      DO NOTHING
-      `,
-      [
-        userId,
-        teamId
-      ]
-    );
+    // --------------------------------
+    // Find the authenticated user
+    // --------------------------------
+
+    const userResult =
+      await client.query(
+        `
+        SELECT
+          id,
+          email,
+          role,
+          is_active
+
+        FROM users
+
+        WHERE id = $1
+
+        FOR UPDATE
+        `,
+        [userId]
+      );
+
+    const user =
+      userResult.rows[0];
+
+    if (!user) {
+      throw httpError(
+        404,
+        "User not found"
+      );
+    }
+
+    if (!user.is_active) {
+      throw httpError(
+        403,
+        "Account is inactive"
+      );
+    }
+
+
+    // --------------------------------
+    // Find and lock the invitation
+    // --------------------------------
+
+    const invitationResult =
+      await client.query(
+        `
+        SELECT *
+
+        FROM invitations
+
+        WHERE id = $1
+
+        AND LOWER(email) =
+            LOWER($2)
+
+        AND status = 'pending'
+
+        AND expires_at >
+            CURRENT_TIMESTAMP
+
+        FOR UPDATE
+        `,
+        [
+          inviteId,
+          user.email
+        ]
+      );
+
+    const invitation =
+      invitationResult.rows[0];
+
+    if (!invitation) {
+      throw httpError(
+        404,
+        "Invitation not found or expired"
+      );
+    }
+
+
+    const teamId =
+      invitation.team_id;
+
+    const rosterEntryId =
+      invitation.roster_entry_id;
+
+
+    // --------------------------------
+    // Verify roster invitation
+    // --------------------------------
+
+    if (rosterEntryId !== null) {
+
+      if (user.role !== "player") {
+        throw httpError(
+          403,
+          "Only players can link roster accounts"
+        );
+      }
+
+      if (
+        !verifyClaimToken(
+          claimToken,
+          invitation.claim_token_hash
+        )
+      ) {
+        throw httpError(
+          403,
+          "Invalid invitation code"
+        );
+      }
+
+
+      // ------------------------------
+      // Connect account to roster
+      // ------------------------------
+
+      let linkedRoster;
+
+      try {
+
+        linkedRoster =
+          await client.query(
+            `
+            UPDATE roster_entries
+
+            SET user_id = $1
+
+            WHERE id = $2
+
+            AND team_id = $3
+
+            AND user_id IS NULL
+
+            RETURNING id
+            `,
+            [
+              userId,
+              rosterEntryId,
+              teamId
+            ]
+          );
+
+      } catch (error) {
+
+        if (error.code === "23505") {
+          throw httpError(
+            409,
+            "Your account is already linked to another roster entry on this team"
+          );
+        }
+
+        throw error;
+      }
+
+
+      if (linkedRoster.rowCount === 0) {
+        throw httpError(
+          409,
+          "This roster entry is unavailable or already linked"
+        );
+      }
+
+    } else if (
+      invitation.claim_token_hash !== null
+    ) {
+
+      throw httpError(
+        409,
+        "Invalid invitation configuration"
+      );
+    }
+
+
+    // --------------------------------
+    // Add team membership
+    // --------------------------------
+
+    const membershipResult =
+      await client.query(
+        `
+        INSERT INTO team_memberships
+        (
+          user_id,
+          team_id
+        )
+
+        VALUES ($1, $2)
+
+        ON CONFLICT (
+          user_id,
+          team_id
+        )
+
+        DO NOTHING
+
+        RETURNING id
+        `,
+        [
+          userId,
+          teamId
+        ]
+      );
+
+
+    // Preserve ordinary invitation behavior.
+    // Roster invitations may link players
+    // who are already team members.
+
+    if (
+      rosterEntryId === null &&
+      membershipResult.rowCount === 0
+    ) {
+      throw httpError(
+        409,
+        "You are already on this team"
+      );
+    }
+
+
+    // --------------------------------
+    // Mark invitation as accepted
+    // --------------------------------
 
     await client.query(
       `
       UPDATE invitations
-      SET status = 'accepted'
+
+      SET status = 'accepted',
+          claim_token_hash = NULL
+
       WHERE id = $1
       `,
       [inviteId]
     );
 
+
+    // --------------------------------
+    // Save all database changes
+    // --------------------------------
+
     await client.query("COMMIT");
 
-  } catch (err) {
+
+    return {
+      teamId,
+
+      rosterEntryId,
+
+      status: "accepted",
+
+      accountLinked:
+        rosterEntryId !== null
+    };
+
+  } catch (error) {
+
     await client.query("ROLLBACK");
 
-    throw err;
+    throw error;
 
   } finally {
+
     client.release();
   }
 }

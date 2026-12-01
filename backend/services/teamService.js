@@ -4,12 +4,36 @@ const teamRepo =
 const userRepo =
   require("../repositories/userRepository");
 
+const rosterRepo =
+  require("../repositories/rosterRepository");
+
+const crypto = require("node:crypto");
+
 function httpError(status, message) {
   const err = new Error(message);
   err.status = status;
   return err;
 }
+// ------------------------------------
+// Generate a secure invitation code
+// ------------------------------------
 
+function generateClaimToken() {
+  const token =
+    crypto.randomBytes(32)
+      .toString("hex");
+
+  const tokenHash =
+    crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+  return {
+    token,
+    tokenHash
+  };
+}
 
 // ------------------------------------
 // Create team
@@ -84,20 +108,58 @@ async function getMyTeams(userId) {
 // Invite player to team
 // ------------------------------------
 
+// ------------------------------------
+// Invite player to team
+// ------------------------------------
+
 async function inviteToTeam(
   coachId,
   teamId,
-  email
+  email,
+  rosterEntryId = null
 ) {
-  if (!email || !email.trim()) {
+
+  // Validate the email
+
+  if (
+    typeof email !== "string" ||
+    !email.trim() ||
+    email.length > 254
+  ) {
     throw httpError(
       400,
-      "Email is required"
+      "A valid email is required"
     );
   }
 
   const cleanEmail =
     email.trim().toLowerCase();
+
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      .test(cleanEmail)
+  ) {
+    throw httpError(
+      400,
+      "Invalid email address"
+    );
+  }
+
+
+  // Validate team ID
+
+  if (
+    !Number.isSafeInteger(teamId) ||
+    teamId <= 0
+  ) {
+    throw httpError(
+      400,
+      "Invalid team ID"
+    );
+  }
+
+
+  // Check that the team exists
 
   const team =
     await teamRepo.findTeamById(
@@ -110,6 +172,9 @@ async function inviteToTeam(
       "Team not found"
     );
   }
+
+
+  // Verify coach membership
 
   const coachMembership =
     await teamRepo.findMembership(
@@ -124,6 +189,49 @@ async function inviteToTeam(
     );
   }
 
+
+  // Check the imported roster entry
+
+  let athlete = null;
+
+  if (rosterEntryId !== null) {
+
+    if (
+      !Number.isSafeInteger(
+        rosterEntryId
+      ) ||
+      rosterEntryId <= 0
+    ) {
+      throw httpError(
+        400,
+        "Invalid roster entry ID"
+      );
+    }
+
+    athlete =
+      await rosterRepo.findRosterEntryById(
+        teamId,
+        rosterEntryId
+      );
+
+    if (!athlete) {
+      throw httpError(
+        404,
+        "Roster entry not found"
+      );
+    }
+
+    if (athlete.user_id !== null) {
+      throw httpError(
+        409,
+        "This athlete already has a linked account"
+      );
+    }
+  }
+
+
+  // Prevent duplicate active invitations
+
   const existingInvite =
     await teamRepo.findActiveInvitation(
       teamId,
@@ -137,19 +245,48 @@ async function inviteToTeam(
     );
   }
 
+
+  // Check for an existing user account
+
   const existingUser =
     await userRepo.findByEmail(
       cleanEmail
     );
 
   if (existingUser) {
+
+    // Roster entries must link to players
+
+    if (
+      athlete &&
+      existingUser.role !== "player"
+    ) {
+      throw httpError(
+        400,
+        "Roster entries must link to player accounts"
+      );
+    }
+
+    if (!existingUser.is_active) {
+      throw httpError(
+        403,
+        "That account is inactive"
+      );
+    }
+
     const membership =
       await teamRepo.findMembership(
         existingUser.id,
         teamId
       );
 
-    if (membership) {
+    // Ordinary invitations are unnecessary
+    // for existing team members.
+    //
+    // Roster invitations may still be needed
+    // to connect an existing member.
+
+    if (membership && !athlete) {
       throw httpError(
         409,
         "That user is already on this team"
@@ -157,6 +294,71 @@ async function inviteToTeam(
     }
   }
 
+
+  // Invitation expires in seven days
+
+  const expiresAt =
+    new Date(
+      Date.now() +
+      7 * 24 * 60 * 60 * 1000
+    );
+
+
+  // Generate a private invitation code
+  // for roster-linked invitations
+
+  let claimToken = null;
+  let claimTokenHash = null;
+
+  if (athlete) {
+
+    const generated =
+      generateClaimToken();
+
+    claimToken = generated.token;
+
+    claimTokenHash =
+      generated.tokenHash;
+  }
+
+
+  // Save invitation in PostgreSQL
+
+  const result =
+    await teamRepo.createInvitation(
+      teamId,
+      cleanEmail,
+      coachId,
+      expiresAt,
+      rosterEntryId,
+      claimTokenHash
+    );
+
+
+  // Return invitation information
+  // to the coach
+
+  return {
+    id: result.id,
+
+    teamId,
+
+    teamName: team.name,
+
+    email: cleanEmail,
+
+    status: "pending",
+
+    expiresAt,
+
+    rosterEntryId,
+
+    requiresClaimCode:
+      athlete !== null,
+
+    claimToken
+  };
+}
   // Invitation expires 7 days from now
   const expiresAt =
     new Date(
@@ -210,63 +412,66 @@ async function getMyInvitations(userId) {
 // Accept invitation
 // ------------------------------------
 
+// ------------------------------------
+// Accept a team or roster invitation
+// ------------------------------------
+
 async function acceptInvitation(
   userId,
-  inviteId
+  inviteId,
+  claimToken = null
 ) {
-  const user =
-    await userRepo.findById(
-      userId
-    );
 
-  if (!user) {
+  // Validate authenticated user ID
+
+  if (
+    !Number.isSafeInteger(userId) ||
+    userId <= 0
+  ) {
     throw httpError(
-      404,
-      "User not found"
+      400,
+      "Invalid user ID"
     );
   }
 
-  const invitation =
-    await teamRepo.findPendingInvitation(
-      inviteId,
-      user.email
-    );
 
-  if (!invitation) {
+  // Validate invitation ID
+
+  if (
+    !Number.isSafeInteger(inviteId) ||
+    inviteId <= 0
+  ) {
     throw httpError(
-      404,
-      "Invitation not found or expired"
+      400,
+      "Invalid invitation ID"
     );
   }
 
-  const existingMembership =
-    await teamRepo.findMembership(
-      userId,
-      invitation.team_id
-    );
 
-  if (existingMembership) {
+  // Validate optional code
+
+  if (
+    claimToken !== null &&
+    (
+      typeof claimToken !== "string" ||
+      claimToken.length > 128
+    )
+  ) {
     throw httpError(
-      409,
-      "You are already on this team"
+      400,
+      "Invalid invitation code"
     );
   }
 
-  await teamRepo.acceptInvitation(
+
+  // Execute secure database transaction
+
+  return teamRepo.acceptInvitation(
     inviteId,
     userId,
-    invitation.team_id
+    claimToken
   );
-
-  return {
-    teamId:
-      invitation.team_id,
-
-    status:
-      "accepted"
-  };
 }
-
 
 // ------------------------------------
 // Get team members

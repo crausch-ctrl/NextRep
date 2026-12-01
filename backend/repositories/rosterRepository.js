@@ -19,6 +19,29 @@ async function findRosterByTeamId(teamId) {
     return result.rows;
 }
 
+// ------------------------------------
+// Find a specific athlete on a team
+// ------------------------------------
+
+async function findRosterEntryById(
+    teamId,
+    rosterEntryId
+) {
+    const result = await db.query(
+        `
+        SELECT *
+        FROM roster_entries
+        WHERE team_id = $1
+        AND id = $2
+        `,
+        [
+            teamId,
+            rosterEntryId
+        ]
+    );
+
+    return result.rows[0];
+}
 
 // ------------------------------------
 // Create a roster entry
@@ -171,6 +194,7 @@ async function importRoster(teamId, players) {
 
 module.exports = {
     findRosterByTeamId,
+    findRosterEntryById,
     createRosterEntry,
     importRoster
 };
