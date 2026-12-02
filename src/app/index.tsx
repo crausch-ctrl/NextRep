@@ -112,7 +112,23 @@ const metrics:Metric[]=[
   '3 Cone Drill',
   'L Drill'
 ];
+function formatHeight(height: number | string | null | undefined): string {
+  if (height == null || height === '') {
+    return '—';
+  }
 
+  const numericHeight = Number(height);
+
+  if (!Number.isFinite(numericHeight) || numericHeight <= 0) {
+    return '—';
+  }
+
+  const totalInches = Math.round(numericHeight);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+
+  return `${feet}'${inches}"`;
+}
 
 const units:Record<Metric,string>={
   Squat:'lbs',
@@ -1422,7 +1438,7 @@ async function loadPlayerPerformanceData(
               </Text>
 
               <Text style={s.muted}>
-                Height: {profile?.height??'—'} in   Weight: {profile?.weight??'—'} lbs
+                Height: {formatHeight(profile?.height)}   Weight: {profile?.weight??'—'} lbs
               </Text>
 
               <Text style={[s.positive,{marginTop:12}]}>
@@ -1644,7 +1660,7 @@ async function loadPlayerPerformanceData(
                   #{profile?.jerseyNumber??'—'} • {profile?.position??'Position not set'} • {profile?.classYear??'Class year not set'}
                 </Text>
                 <Text style={s.muted}>
-                  Height: {profile?.height??'—'} in • Weight: {profile?.weight??'—'} lbs
+                  Height: {formatHeight(profile?.height)} • Weight: {profile?.weight??'—'} lbs
                 </Text>
                 <Text style={s.footnote}>
                   When you link a roster invitation, available roster information fills your missing profile fields once.
