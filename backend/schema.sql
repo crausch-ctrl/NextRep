@@ -142,3 +142,67 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS invitations_roster_entry_idx ON invitations(roster_entry_id);
+
+
+-- One-time roster profile initialization. The marker prevents future restarts
+-- or additional team links from restoring fields a player intentionally clears.
+ALTER TABLE player_profiles
+    ADD COLUMN IF NOT EXISTS roster_seeded_at TIMESTAMP;
+
+-- Use the specific verified roster entry on acceptance. For older linked
+-- players, use their earliest eligible roster entry (lowest ID) consistently.
+-- Only active player accounts with current team membership are eligible.
+CREATE OR REPLACE FUNCTION nextrep_seed_player_profile(
+    p_user_id INTEGER,
+    p_roster_entry_id INTEGER DEFAULT NULL
+) RETURNS void
+LANGUAGE SQL
+AS $seed$
+    INSERT INTO player_profiles (
+        user_id, jersey_number, position, weight, height, class_year,
+        roster_seeded_at
+    )
+    SELECT
+        r.user_id,
+        CASE
+            WHEN BTRIM(r.jersey_number) ~ '^[0-9]{1,2}$'
+            THEN BTRIM(r.jersey_number)::INTEGER
+            ELSE NULL
+        END,
+        NULLIF(BTRIM(r.position), ''),
+        CASE WHEN r.weight > 0 AND r.weight <= 1000 THEN r.weight END,
+        CASE WHEN r.height >= 36 AND r.height <= 100 THEN r.height END,
+        NULLIF(BTRIM(r.class_year), ''),
+        CURRENT_TIMESTAMP
+    FROM roster_entries r
+    JOIN users u ON u.id = r.user_id
+        AND u.role = 'player' AND u.is_active
+    JOIN team_memberships tm ON tm.user_id = r.user_id
+        AND tm.team_id = r.team_id
+    WHERE r.user_id = p_user_id
+        AND (p_roster_entry_id IS NULL OR r.id = p_roster_entry_id)
+    ORDER BY r.id
+    LIMIT 1
+    ON CONFLICT (user_id) DO UPDATE SET
+        jersey_number = COALESCE(player_profiles.jersey_number, EXCLUDED.jersey_number),
+        position = COALESCE(NULLIF(BTRIM(player_profiles.position), ''), EXCLUDED.position),
+        weight = COALESCE(player_profiles.weight, EXCLUDED.weight),
+        height = COALESCE(player_profiles.height, EXCLUDED.height),
+        class_year = COALESCE(NULLIF(BTRIM(player_profiles.class_year), ''), EXCLUDED.class_year),
+        roster_seeded_at = EXCLUDED.roster_seeded_at
+    WHERE player_profiles.roster_seeded_at IS NULL;
+$seed$;
+
+-- Backfill existing linked player accounts on startup. Already initialized
+-- profiles are skipped. No roster entries, results, or goals are deleted.
+SELECT nextrep_seed_player_profile(u.id, NULL::INTEGER)
+FROM users u
+LEFT JOIN player_profiles pp ON pp.user_id = u.id
+WHERE u.role = 'player' AND u.is_active
+    AND pp.roster_seeded_at IS NULL
+    AND EXISTS (
+        SELECT 1 FROM roster_entries r
+        JOIN team_memberships tm ON tm.team_id = r.team_id
+            AND tm.user_id = r.user_id
+        WHERE r.user_id = u.id
+    );

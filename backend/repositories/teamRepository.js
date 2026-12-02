@@ -190,6 +190,15 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
       throw httpError(409, "You are already on this team");
     }
 
+    // Seed only after membership exists, inside the same transaction as
+    // verification, roster linking and invitation consumption.
+    if (rosterEntryId !== null) {
+      await client.query(
+        `SELECT nextrep_seed_player_profile($1, $2)`,
+        [userId, rosterEntryId]
+      );
+    }
+
     await client.query(
       `UPDATE invitations SET status = 'accepted', claim_token_hash = NULL WHERE id = $1`,
       [inviteId]

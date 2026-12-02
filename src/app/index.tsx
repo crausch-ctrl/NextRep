@@ -5,6 +5,7 @@ import {
   login,
   register,
   getProfile,
+  saveMyProfile,
   createTeam,
   getMyTeams,
   inviteToTeam,
@@ -17,7 +18,7 @@ import {
   saveMyGoal
 } from '../services/api';
 
-import type { TeamInvitation } from '../services/api';
+import type { TeamInvitation, PlayerProfile, ProfileInput } from '../services/api';
 import CoachRoster from '../components/CoachRoster';
 import { CoachDashboard } from '../components/CoachAnalytics';
 
@@ -38,14 +39,42 @@ type Result = {
   recordedAt:string;
 };
 
-type PlayerProfile = {
-  userId: number;
-  jerseyNumber: number | null;
-  position: string | null;
-  weight: number | null;
-  height: number | null;
-  classYear: string | null;
-};
+// Form state uses strings so players can type and clear optional values.
+type ProfileDraft = Record<keyof ProfileInput, string>;
+
+function profileToDraft(profile: PlayerProfile | null): ProfileDraft {
+  return {
+    jerseyNumber: profile?.jerseyNumber == null ? '' : String(profile.jerseyNumber),
+    position: profile?.position ?? '',
+    weight: profile?.weight == null ? '' : String(profile.weight),
+    height: profile?.height == null ? '' : String(profile.height),
+    classYear: profile?.classYear ?? ''
+  };
+}
+
+function parseProfileDraft(draft: ProfileDraft): ProfileInput {
+  const jersey = draft.jerseyNumber.trim();
+  if (jersey && !/^\d{1,2}$/.test(jersey)) {
+    throw new Error('Enter a whole jersey number from 0 to 99.');
+  }
+  const decimal = (text: string, label: string, min: number, max: number): number | null => {
+    const clean = text.trim();
+    if (!clean) return null;
+    if (!/^\d+(?:\.\d+)?$/.test(clean)) throw new Error(`${label} must be a number.`);
+    const number = Number(clean);
+    if (!Number.isFinite(number) || number < min || number > max || number <= 0) {
+      throw new Error(`${label} must be ${min === 0 ? 'greater than 0 and at most' : `between ${min} and`} ${max}.`);
+    }
+    return number;
+  };
+  return {
+    jerseyNumber: jersey ? Number(jersey) : null,
+    position: draft.position.trim() || null,
+    weight: decimal(draft.weight, 'Weight (lbs)', 0, 1000),
+    height: decimal(draft.height, 'Height (inches)', 36, 100),
+    classYear: draft.classYear.trim() || null
+  };
+}
 
 type LoggedInUser = {
   id: number;
@@ -165,6 +194,13 @@ export default function NextRep() {
   const [password,setPassword]=useState('');
   const [token,setToken]=useState('');
   const [profile,setProfile]=useState<PlayerProfile|null>(null);
+  const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() => profileToDraft(null));
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileSuccess, setProfileSuccess] = useState('');
+  const profileRequestBusy = useRef(false);
   const [currentUser,setCurrentUser]=useState<LoggedInUser|null>(null);
   const [loginLoading,setLoginLoading]=useState(false);
 
@@ -490,6 +526,10 @@ async function loadPlayerPerformanceData(
   // Accept ordinary team invitations or roster-linked invitations.
   async function handleAcceptInvitation(inviteId: number) {
     if (!token || teamLoading || invitationRequestBusy.current) return;
+    if (profileRequestBusy.current) {
+      setInvitationError('Finish saving or refreshing your profile before accepting an invitation.');
+      return;
+    }
 
     setInvitationError('');
     setInvitationSuccess('');
@@ -527,13 +567,40 @@ async function loadPlayerPerformanceData(
         ? 'Invitation accepted! Your account is now connected to the team roster.'
         : 'Invitation accepted! You are now a member of the team.');
 
-      // A refresh failure must not be reported as a failed acceptance.
+      // Refresh both independently after the transaction has committed.
+      // Failure to refresh must never be presented as a failed acceptance.
+      const refreshMessages: string[] = [];
+      if (result.accountLinked) {
+        // Until the new profile is loaded, do not allow a stale full-form
+        // save to overwrite the just-imported values.
+        setProfileLoaded(false);
+        setEditingProfile(false);
+        try {
+          const updatedProfile = await getProfile(token);
+          if (session !== invitationSession.current) return;
+          if (!updatedProfile) throw new Error('No profile returned after roster link');
+          setProfile(updatedProfile);
+          setProfileLoaded(true);
+          setProfileDraft(profileToDraft(updatedProfile));
+          setEditingProfile(false);
+          setProfileError('');
+          setProfileSuccess('Roster information loaded. You can edit your profile at any time.');
+          setInvitationSuccess('Invitation accepted! Your team roster is linked and your player profile is ready.');
+        } catch {
+          if (session === invitationSession.current) {
+            setProfileError('Roster linked, but your profile could not refresh. Select Refresh Profile before editing.');
+            setProfileSuccess('');
+          }
+          refreshMessages.push('Profile could not refresh. Open Profile and select Refresh Profile.');
+        }
+      }
       try {
         await refreshPlayerTeamData(token, session);
       } catch {
-        if (session === invitationSession.current) {
-          setInvitationError('Invitation accepted, but team information could not refresh. Use Refresh Invitations.');
-        }
+        refreshMessages.push('Team information could not refresh. Use Refresh Invitations.');
+      }
+      if (session === invitationSession.current && refreshMessages.length) {
+        setInvitationError('Invitation accepted. ' + refreshMessages.join(' '));
       }
     } catch (error) {
       if (session === invitationSession.current) {
@@ -576,12 +643,17 @@ async function loadPlayerPerformanceData(
         result.token
       );
 
-      try{
-        const playerProfile=await getProfile(result.token);
+      try {
+        const playerProfile = await getProfile(result.token);
         setProfile(playerProfile);
-      }catch(profileError){
-        console.log('No player profile found yet:',profileError);
+        setProfileLoaded(true);
+        setProfileDraft(profileToDraft(playerProfile));
+        setProfileError('');
+      } catch (error) {
         setProfile(null);
+        setProfileLoaded(false);
+        setProfileDraft(profileToDraft(null));
+        setProfileError(error instanceof Error ? error.message : 'Could not load your profile.');
       }
 
       await loadTeamData(result.token,'player');
@@ -674,6 +746,13 @@ async function loadPlayerPerformanceData(
     setPassword('');
     setToken('');
     setProfile(null);
+    profileRequestBusy.current = false;
+    setProfileBusy(false);
+    setProfileLoaded(false);
+    setEditingProfile(false);
+    setProfileDraft(profileToDraft(null));
+    setProfileError('');
+    setProfileSuccess('');
     setCurrentUser(null);
     setTeams([]);
     setTeamInvitations([]);
@@ -686,6 +765,82 @@ async function loadPlayerPerformanceData(
     setValue('');
     setGoalValue('');
     setPage('Home');
+  }
+
+  // Only one profile/invitation request at a time, with logout guards.
+  async function handleRefreshProfile() {
+    if (!token || profileRequestBusy.current || invitationRequestBusy.current) return;
+    const session = invitationSession.current;
+    profileRequestBusy.current = true;
+    setProfileBusy(true);
+    setProfileError('');
+    setProfileSuccess('');
+    try {
+      const updated = await getProfile(token);
+      if (session !== invitationSession.current) return;
+      setProfile(updated);
+      setProfileLoaded(true);
+      setProfileDraft(profileToDraft(updated));
+      setEditingProfile(false);
+      setProfileSuccess(updated ? 'Profile refreshed.' : 'No profile yet. Edit your profile or accept a roster invitation.');
+    } catch (error) {
+      if (session === invitationSession.current) {
+        setProfileError(error instanceof Error ? error.message : 'Could not refresh profile.');
+      }
+    } finally {
+      if (session === invitationSession.current) {
+        profileRequestBusy.current = false;
+        setProfileBusy(false);
+      }
+    }
+  }
+
+  async function handleSaveProfile() {
+    if (!token || profileRequestBusy.current || invitationRequestBusy.current) return;
+    setProfileError('');
+    setProfileSuccess('');
+    let payload: ProfileInput;
+    try {
+      payload = parseProfileDraft(profileDraft);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Check your profile fields.');
+      return;
+    }
+    const session = invitationSession.current;
+    profileRequestBusy.current = true;
+    setProfileBusy(true);
+    try {
+      const saved = await saveMyProfile(token, payload);
+      if (session !== invitationSession.current) return;
+      setProfile(saved);
+      setProfileLoaded(true);
+      setProfileDraft(profileToDraft(saved));
+      setEditingProfile(false);
+      setProfileSuccess('Profile saved successfully. Your dashboard is updated.');
+    } catch (error) {
+      if (session === invitationSession.current) {
+        setProfileError(error instanceof Error ? error.message : 'Could not save profile.');
+      }
+    } finally {
+      if (session === invitationSession.current) {
+        profileRequestBusy.current = false;
+        setProfileBusy(false);
+      }
+    }
+  }
+
+  function beginProfileEdit() {
+    setProfileDraft(profileToDraft(profile));
+    setEditingProfile(true);
+    setProfileError('');
+    setProfileSuccess('');
+  }
+
+  function cancelProfileEdit() {
+    setProfileDraft(profileToDraft(profile));
+    setEditingProfile(false);
+    setProfileError('');
+    setProfileSuccess('');
   }
 
   async function saveResult(){
@@ -1216,7 +1371,11 @@ async function loadPlayerPerformanceData(
           {nav.map(n=>
             <TouchableOpacity
               key={n}
-              onPress={()=>setPage(n)}
+              onPress={() => {
+                if (profileRequestBusy.current) return;
+                if (page === 'Profile' && n !== 'Profile' && editingProfile) cancelProfileEdit();
+                setPage(n);
+              }}
               style={[s.navItem,page===n&&s.navActive]}
             >
               <Text style={[s.navText,page===n&&{color:'white'}]}>
@@ -1269,6 +1428,7 @@ async function loadPlayerPerformanceData(
               <Text style={[s.positive,{marginTop:12}]}>
                 ● Logged In
               </Text>
+              <Btn title="View / Edit Profile" outline onPress={() => setPage('Profile')} />
             </Card>
 
             {statCards}
@@ -1445,18 +1605,61 @@ async function loadPlayerPerformanceData(
           {page==='Profile'&&
             <Card title="Player Profile">
               <Text style={s.playerName}>{fullName}</Text>
-
-              <Text style={s.muted}>
-                #{profile?.jerseyNumber??'—'} • {profile?.position??'Position not set'} • {profile?.classYear??'Class year not set'}
-              </Text>
-
-              <Text style={s.muted}>
-                Height: {profile?.height??'—'} in • Weight: {profile?.weight??'—'} lbs
-              </Text>
-
-              <Text style={s.footnote}>
-                Profile data loaded from the backend.
-              </Text>
+              {!!profileError && <View style={s.invitationErrorBox}>
+                <Text style={{color:'#b91c1c'}}>{profileError}</Text>
+              </View>}
+              {!!profileSuccess && <View style={s.invitationSuccessBox}>
+                <Text style={{color:'#166534'}}>{profileSuccess}</Text>
+              </View>}
+              {editingProfile ? <>
+                <Text style={s.muted}>
+                  Update your personal profile. Fields left blank are optional.
+                  Height is in inches and weight is in pounds. Team roster records are not changed.
+                </Text>
+                {([
+                  ['jerseyNumber', 'Jersey number (0–99)', 'numeric', 2],
+                  ['position', 'Position', 'default', 240],
+                  ['height', 'Height (inches)', 'decimal-pad', 8],
+                  ['weight', 'Weight (lbs)', 'decimal-pad', 8],
+                  ['classYear', 'Class year', 'default', 240]
+                ] as const).map(([key, label, keyboard, maxLength]) => (
+                  <View key={key} style={{gap:5}}>
+                    <Text style={s.fieldLabel}>{label}</Text>
+                    <TextInput style={s.input} placeholder={label}
+                      value={profileDraft[key]} keyboardType={keyboard}
+                      editable={!profileBusy && !teamLoading} maxLength={maxLength}
+                      onChangeText={value => setProfileDraft(previous => ({...previous, [key]:value}))} />
+                  </View>
+                ))}
+                <TouchableOpacity style={[s.button,(profileBusy || teamLoading) && {opacity:0.5}]}
+                  disabled={profileBusy || teamLoading} onPress={handleSaveProfile}>
+                  <Text style={s.buttonText}>{profileBusy ? 'Saving...' : 'Save Profile'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[s.button,s.outline]} disabled={profileBusy || teamLoading}
+                  onPress={cancelProfileEdit}>
+                  <Text style={[s.buttonText,{color:MAROON}]}>Cancel</Text>
+                </TouchableOpacity>
+              </> : <>
+                <Text style={s.muted}>
+                  #{profile?.jerseyNumber??'—'} • {profile?.position??'Position not set'} • {profile?.classYear??'Class year not set'}
+                </Text>
+                <Text style={s.muted}>
+                  Height: {profile?.height??'—'} in • Weight: {profile?.weight??'—'} lbs
+                </Text>
+                <Text style={s.footnote}>
+                  When you link a roster invitation, available roster information fills your missing profile fields once.
+                  You can edit your personal information later without changing the coach's roster.
+                </Text>
+                {!profileLoaded && <Text style={s.muted}>Refresh your profile before editing.</Text>}
+                <TouchableOpacity style={[s.button,(!profileLoaded || profileBusy || teamLoading) && {opacity:0.5}]}
+                  disabled={!profileLoaded || profileBusy || teamLoading} onPress={beginProfileEdit}>
+                  <Text style={s.buttonText}>Edit Profile</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[s.button,s.outline,(profileBusy || teamLoading) && {opacity:0.5}]}
+                  disabled={profileBusy || teamLoading} onPress={handleRefreshProfile}>
+                  <Text style={[s.buttonText,{color:MAROON}]}>{profileBusy ? 'Refreshing...' : 'Refresh Profile'}</Text>
+                </TouchableOpacity>
+              </>}
             </Card>
           }
         </>:<>
