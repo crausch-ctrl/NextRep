@@ -4,6 +4,7 @@ import {
     TouchableOpacity, View
 } from 'react-native';
 import { inviteToTeam } from '../services/api';
+import { CoachAthleteProfile } from './CoachAnalytics';
 import { getRoster, previewRoster, saveRoster } from '../services/rosterApi';
 import type { RosterEntry, RosterPlayer, ImportSource } from '../services/rosterApi';
 
@@ -13,6 +14,7 @@ type Props = {
     selectedTeamId: number | null;
     onSelectTeam: (id: number) => void;
     onCreateTeam: () => void;
+    onRosterChange?: () => void;
 };
 
 const MAROON = '#961b3b';
@@ -41,9 +43,10 @@ function heightLabel(value: RosterPlayer['height']) {
 }
 
 // Preview and saved roster share the same table.
-function PlayerTable({ players, onInvite, inviteDisabled = false }: {
+function PlayerTable({ players, onInvite, onViewPlayer, inviteDisabled = false }: {
     players: (RosterPlayer | RosterEntry)[];
     onInvite?: (player: RosterEntry) => void;
+    onViewPlayer?: (player: RosterEntry) => void;
     inviteDisabled?: boolean;
 }) {
     const headers = ['#', 'Name', 'Position', 'Height', 'Weight',
@@ -94,7 +97,8 @@ function PlayerTable({ players, onInvite, inviteDisabled = false }: {
                                         <Button title="Invite Player" disabled={inviteDisabled}
                                             onPress={() => onInvite(player)} />
                                     ) : (
-                                        <Text style={s.success}>Connected</Text>
+                                        <Button title="View Player" disabled={inviteDisabled || !onViewPlayer}
+                                            onPress={() => onViewPlayer?.(player)} />
                                     )}
                                 </View>
                             </>
@@ -107,7 +111,8 @@ function PlayerTable({ players, onInvite, inviteDisabled = false }: {
 }
 
 // Individual team's roster
-function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
+function TeamRoster({ token, teamId, onRosterChange }: { token: string; teamId: number; onRosterChange?: () => void }) {
+    const [viewingAthleteId, setViewingAthleteId] = useState<number | null>(null);
     const [roster, setRoster] = useState<RosterEntry[]>([]);
     const [preview, setPreview] = useState<RosterPlayer[]>([]);
     const [url, setUrl] = useState('');
@@ -166,6 +171,7 @@ function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
                 `Skipped ${result.skipped} matching name/jersey candidates.` +
                 (result.skippedNames.length ? ' Skipped: ' + result.skippedNames.join(', ') : ''));
             setRoster(await getRoster(token, teamId));
+            onRosterChange?.();
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Import failed');
         } finally {
@@ -245,6 +251,7 @@ function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
         setError('');
         try {
             setRoster(await getRoster(token, teamId));
+            onRosterChange?.();
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Could not refresh roster');
         } finally {
@@ -257,6 +264,11 @@ function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
             .toLowerCase().includes(search.trim().toLowerCase())
     );
     const linkedCount = roster.filter(player => player.user_id !== null).length;
+
+    if (viewingAthleteId !== null) {
+        return <CoachAthleteProfile key={viewingAthleteId} token={token} teamId={teamId}
+            rosterEntryId={viewingAthleteId} onClose={() => setViewingAthleteId(null)} />;
+    }
 
     return (
         <View style={{ gap: 14 }}>
@@ -358,6 +370,7 @@ function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
                     value={search} onChangeText={setSearch} />
                 {filtered.length > 0 ? (
                     <PlayerTable players={filtered} onInvite={openInvitation}
+                        onViewPlayer={player => setViewingAthleteId(player.id)}
                         inviteDisabled={working || !!invitationCode} />
                 ) : (
                     <Text style={s.muted}>
@@ -375,7 +388,7 @@ function TeamRoster({ token, teamId }: { token: string; teamId: number }) {
 
 // Main coach roster component
 export default function CoachRoster({ token, teams, selectedTeamId,
-    onSelectTeam, onCreateTeam }: Props) {
+    onSelectTeam, onCreateTeam, onRosterChange }: Props) {
     const team = teams.find(item => item.id === selectedTeamId) ?? teams[0];
     if (!team) {
         return (
@@ -399,7 +412,7 @@ export default function CoachRoster({ token, teams, selectedTeamId,
                     </View>
                 )}
             </View>
-            <TeamRoster key={team.id} token={token} teamId={team.id} />
+            <TeamRoster key={team.id} token={token} teamId={team.id} onRosterChange={onRosterChange} />
         </View>
     );
 }

@@ -19,6 +19,7 @@ import {
 
 import type { TeamInvitation } from '../services/api';
 import CoachRoster from '../components/CoachRoster';
+import { CoachDashboard } from '../components/CoachAnalytics';
 
 type Role = 'Player' | 'Coach';
 type Metric =
@@ -96,13 +97,6 @@ const units:Record<Metric,string>={
 
 
 
-const rosterSeed = [
-  {name:'Thomas Cerruti',pos:'LB',grade:'Sr',squat:425,bench:295,vert:34,dash:4.68},
-  {name:'CJ Newman',pos:'LB',grade:'Sr',squat:405,bench:315,vert:32,dash:4.72},
-  {name:'Leo Dauberman',pos:'DB',grade:'Jr',squat:365,bench:275,vert:33,dash:4.59},
-  {name:'Christopher Short',pos:'WR',grade:'Jr',squat:355,bench:245,vert:38,dash:4.51},
-  {name:'Triquil Monroe',pos:'OL',grade:'Sr',squat:495,bench:335,vert:28,dash:5.12},
-];
 
 const navPlayer = [
   'Home',
@@ -209,6 +203,7 @@ const [registerLoading,setRegisterLoading]=useState(false);
   const [teamMembers,setTeamMembers]=useState<TeamMember[]>([]);
   const [selectedTeamId,setSelectedTeamId]=useState<number|null>(null);
   const [teamLoading,setTeamLoading]=useState(false);
+  const [analyticsRevision, setAnalyticsRevision] = useState(0);
   const [announcements,setAnnouncements]=useState<string[]>([
     'Welcome to NextRep! Testing day is coming up.'
   ]);
@@ -1049,6 +1044,7 @@ async function loadPlayerPerformanceData(
       selectedTeamId={selectedTeamId}
       onSelectTeam={handleSelectTeam}
       onCreateTeam={() => setPage('Team')}
+      onRosterChange={() => setAnalyticsRevision(n => n + 1)}
     />
   );
 
@@ -1246,7 +1242,7 @@ async function loadPlayerPerformanceData(
             <Text style={s.muted}>
               {role==='Player'
                 ?'Individual progress and performance'
-                :'Muhlenberg Football • Team overview'}
+                :`${selectedTeam?.name ?? 'No team selected'} • Team overview`}
             </Text>
           </View>
 
@@ -1466,61 +1462,12 @@ async function loadPlayerPerformanceData(
         </>:<>
 
           {page==='Dashboard'&&<>
-            <View style={s.coachStats}>
-              {[
-                ['92','Total Players'],
-                [String(pending),'Pending Approvals'],
-                ['5','Missing Data'],
-                ['Mar 15','Next Testing Day']
-              ].map(([n,l])=>
-                <View key={l} style={s.coachStat}>
-                  <Text style={s.statNumber}>{n}</Text>
-                  <Text style={s.muted}>{l}</Text>
-                </View>
-              )}
-            </View>
-
-            <View style={[s.columns,{flexDirection:wide?'row':'column'}]}>
-              <View style={{flex:1}}>
-                <Card title="Team Averages">
-                  {[
-                    ['Squat','405 lbs'],
-                    ['Bench','285 lbs'],
-                    ['Vertical','31.4 in'],
-                    ['40 Yard Dash','4.79 sec']
-                  ].map(([k,v])=>
-                    <View key={k} style={s.activity}>
-                      <Text style={s.bodyBold}>{k}</Text>
-                      <Text>{v}</Text>
-                    </View>
-                  )}
-                </Card>
-              </View>
-
-              <View style={{flex:1}}>
-                <Card title="Recent PRs">
-                  {rosterSeed.slice(0,4).map(p=>
-                    <View key={p.name} style={s.activity}>
-                      <Text style={s.accent}>↑</Text>
-
-                      <View>
-                        <Text style={s.bodyBold}>{p.name}</Text>
-                        <Text style={s.muted}>Squat {p.squat} lbs</Text>
-                      </View>
-                    </View>
-                  )}
-                </Card>
-              </View>
-            </View>
-
+            {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
+              teamId={selectedTeam.id} revision={analyticsRevision} />
+              : <Card title="Team Dashboard"><Text style={s.muted}>Create a team to see live statistics.</Text></Card>}
             {roster}
-
-            <Btn
-              title="Enter Testing Results"
-              onPress={()=>setPage('Testing')}
-            />
+            <Btn title="Enter Testing Results" onPress={()=>setPage('Testing')} />
           </>}
-
 
           {page==='Team'&&<>
             {teamLoading&&
@@ -1674,33 +1621,21 @@ async function loadPlayerPerformanceData(
           }
 
           {page==='Team Analytics'&&<>
-            <Card title="Position Group Averages">
-              <Text style={s.muted}>Demo roster comparison</Text>
-
-              {['LB','DB','WR','OL'].map(pos=>{
-                const arr=rosterSeed.filter(p=>p.pos===pos);
-
-                if(!arr.length) return null;
-
-                return <View key={pos} style={s.activity}>
-                  <Text style={s.bodyBold}>{pos}</Text>
-
-                  <Text>
-                    Avg Squat: {Math.round(
-                      arr.reduce((a,p)=>a+p.squat,0)/arr.length
-                    )} lbs
-                  </Text>
-                </View>
-              })}
-            </Card>
-
-            {progress}
+            {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
+              teamId={selectedTeam.id} revision={analyticsRevision} showPositions />
+              : <Card title="Team Analytics"><Text style={s.muted}>Create or select a team first.</Text></Card>}
+            {teams.length > 1 && <Card title="Select Team">
+              <View style={s.pills}>{teams.map(team => <TouchableOpacity key={team.id}
+                onPress={() => handleSelectTeam(team.id)} style={[s.pill, team.id === selectedTeam?.id && s.pillActive]}>
+                <Text style={[s.pillText, team.id === selectedTeam?.id && {color:'white'}]}>{team.name}</Text>
+              </TouchableOpacity>)}</View>
+            </Card>}
           </>}
 
           {page==='Reports'&&
             <Card title="Reports">
               <Text style={s.muted}>
-                Report export requires backend integration. Performance analytics on the Dashboard are still demo data.
+                Report export requires backend integration. Live statistics are available on Dashboard and Team Analytics.
               </Text>
             </Card>
           }
