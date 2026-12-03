@@ -134,6 +134,7 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
   try {
     await client.query("BEGIN");
 
+    // Lock the account until this invitation has been processed.
     const userResult = await client.query(
       `SELECT id, email, role, is_active FROM users WHERE id = $1 FOR UPDATE`,
       [userId]
@@ -142,6 +143,7 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
     if (!user) throw httpError(404, "User not found");
     if (!user.is_active) throw httpError(403, "Account is inactive");
 
+    // Lock the pending invitation so it cannot be accepted twice.
     const invitationResult = await client.query(
       `SELECT * FROM invitations
        WHERE id = $1 AND LOWER(email) = LOWER($2)
@@ -160,6 +162,7 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
       if (!verifyClaimToken(claimToken, invitation.claim_token_hash)) {
         throw httpError(403, "Invalid invitation code");
       }
+      // Link only the specified unclaimed athlete on this team.
       let linkedRoster;
       try {
         linkedRoster = await client.query(
@@ -181,6 +184,7 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
       throw httpError(409, "Invalid invitation configuration");
     }
 
+    // Add membership if it does not already exist.
     const membershipResult = await client.query(
       `INSERT INTO team_memberships (user_id, team_id) VALUES ($1, $2)
        ON CONFLICT (user_id, team_id) DO NOTHING RETURNING id`,
@@ -199,6 +203,7 @@ async function acceptInvitation(inviteId, userId, claimToken = null) {
       );
     }
 
+    // Consume the invitation and remove the stored claim hash.
     await client.query(
       `UPDATE invitations SET status = 'accepted', claim_token_hash = NULL WHERE id = $1`,
       [inviteId]

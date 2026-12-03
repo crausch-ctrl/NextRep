@@ -1,5 +1,6 @@
-/* NextRep PostgreSQL Database Schema */
+* NextRep PostgreSQL Database Schema */
 
+-- Account identity and role. Passwords are stored as hashes.
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     first_name TEXT NOT NULL,
@@ -11,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- One personal profile per registered player. Store height in inches.
 CREATE TABLE IF NOT EXISTS player_profiles (
     id SERIAL PRIMARY KEY,
     user_id INTEGER UNIQUE NOT NULL,
@@ -23,6 +25,7 @@ CREATE TABLE IF NOT EXISTS player_profiles (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- A coach can create a team, then membership links users to it.
 CREATE TABLE IF NOT EXISTS teams (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -30,6 +33,7 @@ CREATE TABLE IF NOT EXISTS teams (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Many-to-many link between users and teams; prevent duplicate memberships.
 CREATE TABLE IF NOT EXISTS team_memberships (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
@@ -40,6 +44,7 @@ CREATE TABLE IF NOT EXISTS team_memberships (
     UNIQUE(user_id, team_id)
 );
 
+-- Define units and whether higher or lower values are better.
 CREATE TABLE IF NOT EXISTS metrics (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -62,6 +67,7 @@ ON CONFLICT (name) DO UPDATE SET
     unit = EXCLUDED.unit,
     better_direction = EXCLUDED.better_direction;
 
+-- Keep each result, including its date and review status.
 CREATE TABLE IF NOT EXISTS performance_results (
     id SERIAL PRIMARY KEY,
     player_id INTEGER NOT NULL,
@@ -74,6 +80,7 @@ CREATE TABLE IF NOT EXISTS performance_results (
     FOREIGN KEY (metric_id) REFERENCES metrics(id) ON DELETE CASCADE
 );
 
+-- Store target values by player and metric.
 CREATE TABLE IF NOT EXISTS goals (
     id SERIAL PRIMARY KEY,
     player_id INTEGER NOT NULL,
@@ -84,6 +91,7 @@ CREATE TABLE IF NOT EXISTS goals (
     FOREIGN KEY (metric_id) REFERENCES metrics(id) ON DELETE CASCADE
 );
 
+-- Store invitation status, intended email, and expiry date.
 CREATE TABLE IF NOT EXISTS invitations (
     id SERIAL PRIMARY KEY,
     team_id INTEGER NOT NULL,
@@ -96,6 +104,7 @@ CREATE TABLE IF NOT EXISTS invitations (
     FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Imported athletes may exist before they register. user_id can be NULL.
 CREATE TABLE IF NOT EXISTS roster_entries (
     id SERIAL PRIMARY KEY,
     team_id INTEGER NOT NULL,

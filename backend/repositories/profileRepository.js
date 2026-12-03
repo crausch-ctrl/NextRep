@@ -12,6 +12,7 @@ async function findByUserId(userId) {
 // Full profile form save. The roster initialization marker is deliberately
 // not modified: a player can clear a field after initialization.
 async function saveProfile(userId, profile) {
+  // Insert a profile if missing, otherwise update its editable fields.
   const result = await db.query(
     `INSERT INTO player_profiles
        (user_id, jersey_number, position, weight, height, class_year)

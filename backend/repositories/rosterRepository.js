@@ -1,59 +1,53 @@
 const { db } = require("../database");
 
 
-// ------------------------------------
 // Get a team's roster
-// ------------------------------------
 
 async function findRosterByTeamId(teamId) {
-    const result = await db.query(
-        `
+  const result = await db.query(
+    `
         SELECT *
         FROM roster_entries
         WHERE team_id = $1
         ORDER BY last_name, first_name, id
         `,
-        [teamId]
-    );
+    [teamId]
+  );
 
-    return result.rows;
+  return result.rows;
 }
 
-// ------------------------------------
 // Find a specific athlete on a team
-// ------------------------------------
 
 async function findRosterEntryById(
-    teamId,
-    rosterEntryId
+  teamId,
+  rosterEntryId
 ) {
-    const result = await db.query(
-        `
+  const result = await db.query(
+    `
         SELECT *
         FROM roster_entries
         WHERE team_id = $1
         AND id = $2
         `,
-        [
-            teamId,
-            rosterEntryId
-        ]
-    );
+    [
+      teamId,
+      rosterEntryId
+    ]
+  );
 
-    return result.rows[0];
+  return result.rows[0];
 }
 
-// ------------------------------------
 // Create a roster entry
-// ------------------------------------
 
 async function createRosterEntry(
-    teamId,
-    player,
-    client = db
+  teamId,
+  player,
+  client = db
 ) {
-    const result = await client.query(
-        `
+  const result = await client.query(
+    `
         INSERT INTO roster_entries (
             team_id,
             first_name,
@@ -73,64 +67,61 @@ async function createRosterEntry(
         )
         RETURNING *
         `,
-        [
-            teamId,
-            player.first_name,
-            player.last_name,
-            player.jersey_number ?? null,
-            player.position ?? null,
-            player.height ?? null,
-            player.weight ?? null,
-            player.class_year ?? null,
-            player.hometown ?? null,
-            player.high_school ?? null,
-            player.source_url ?? null
-        ]
-    );
+    [
+      teamId,
+      player.first_name,
+      player.last_name,
+      player.jersey_number ?? null,
+      player.position ?? null,
+      player.height ?? null,
+      player.weight ?? null,
+      player.class_year ?? null,
+      player.hometown ?? null,
+      player.high_school ?? null,
+      player.source_url ?? null
+    ]
+  );
 
-    return result.rows[0];
+  return result.rows[0];
 }
 
 
-// ------------------------------------
 // Identify possible duplicate players
-// ------------------------------------
 
 function duplicateKey(player) {
-    return JSON.stringify(
-        [
-            player.first_name,
-            player.last_name,
-            player.jersey_number ?? ""
-        ].map(value =>
-            String(value).trim().toLowerCase()
-        )
-    );
+  return JSON.stringify(
+    [
+      player.first_name,
+      player.last_name,
+      player.jersey_number ?? ""
+    ].map(value =>
+      String(value).trim().toLowerCase()
+    )
+  );
 }
 
 
-// ------------------------------------
 // Import multiple players
-// ------------------------------------
 
 async function importRoster(teamId, players) {
-    const client = await db.connect();
+  const client = await db.connect();
 
-    try {
-        await client.query("BEGIN");
+  try {
+    await client.query("BEGIN");
 
-        await client.query(
-            `
+    // Lock the team row to serialize imports for the same team.
+    await client.query(
+      `
             SELECT id
             FROM teams
             WHERE id = $1
             FOR UPDATE
             `,
-            [teamId]
-        );
+      [teamId]
+    );
 
-        const { rows } = await client.query(
-            `
+    const { rows } = await client.query(
+      `
             SELECT
                 first_name,
                 last_name,
@@ -138,63 +129,62 @@ async function importRoster(teamId, players) {
             FROM roster_entries
             WHERE team_id = $1
             `,
-            [teamId]
+      [teamId]
+    );
+
+    // Compare against existing entries and entries saved during this import.
+    const seen = new Set(
+      rows.map(duplicateKey)
+    );
+
+    const imported = [];
+    const skipped = [];
+
+    for (const player of players) {
+      const key = duplicateKey(player);
+
+      if (seen.has(key)) {
+        skipped.push(
+          `${player.first_name} ${player.last_name} (#${player.jersey_number ?? "—"})`
         );
 
-        const seen = new Set(
-            rows.map(duplicateKey)
+        continue;
+      }
+
+      const savedPlayer =
+        await createRosterEntry(
+          teamId,
+          player,
+          client
         );
 
-        const imported = [];
-        const skipped = [];
-
-        for (const player of players) {
-            const key = duplicateKey(player);
-
-            if (seen.has(key)) {
-                skipped.push(
-                    `${player.first_name} ${player.last_name} (#${player.jersey_number ?? "—"})`
-                );
-
-                continue;
-            }
-
-            const savedPlayer =
-                await createRosterEntry(
-                    teamId,
-                    player,
-                    client
-                );
-
-            imported.push(savedPlayer);
-            seen.add(key);
-        }
-
-        await client.query("COMMIT");
-
-        return {
-            imported: imported.length,
-            skipped: skipped.length,
-            skippedNames: skipped
-        };
-
-    } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-
-    } finally {
-        client.release();
+      imported.push(savedPlayer);
+      seen.add(key);
     }
+
+    await client.query("COMMIT");
+
+    return {
+      imported: imported.length,
+      skipped: skipped.length,
+      skippedNames: skipped
+    };
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+
+  } finally {
+    client.release();
+  }
 }
 
 
-// ------------------------------------
 // Exports
-// ------------------------------------
 
 module.exports = {
-    findRosterByTeamId,
-    findRosterEntryById,
-    createRosterEntry,
-    importRoster
+  findRosterByTeamId,
+  findRosterEntryById,
+  createRosterEntry,
+  importRoster
 };

@@ -32,11 +32,11 @@ type Metric =
   | '3 Cone Drill'
   | 'L Drill';
 type Result = {
-  id:number;
-  metric:Metric;
-  value:number;
-  status:string;
-  recordedAt:string;
+  id: number;
+  metric: Metric;
+  value: number;
+  status: string;
+  recordedAt: string;
 };
 
 // Form state uses strings so players can type and clear optional values.
@@ -103,7 +103,7 @@ type TeamMember = {
 };
 
 const MAROON = '#961b3b';
-const metrics:Metric[]=[
+const metrics: Metric[] = [
   'Squat',
   'Bench',
   'Hang Clean',
@@ -130,14 +130,14 @@ function formatHeight(height: number | string | null | undefined): string {
   return `${feet}'${inches}"`;
 }
 
-const units:Record<Metric,string>={
-  Squat:'lbs',
-  Bench:'lbs',
-  'Hang Clean':'lbs',
-  Vertical:'in',
-  '40 Yard Dash':'sec',
-  '3 Cone Drill':'sec',
-  'L Drill':'sec'
+const units: Record<Metric, string> = {
+  Squat: 'lbs',
+  Bench: 'lbs',
+  'Hang Clean': 'lbs',
+  Vertical: 'in',
+  '40 Yard Dash': 'sec',
+  '3 Cone Drill': 'sec',
+  'L Drill': 'sec'
 };
 
 
@@ -164,27 +164,27 @@ const navCoach = [
   'Announcements',
   'Settings'
 ];
-function Btn({title,onPress,outline=false}: {title:string;onPress:()=>void;outline?:boolean}) {
-  return <TouchableOpacity onPress={onPress} style={[s.button,outline&&s.outline]}>
-    <Text style={[s.buttonText,outline&&{color:MAROON}]}>{title}</Text>
+function Btn({ title, onPress, outline = false }: { title: string; onPress: () => void; outline?: boolean }) {
+  return <TouchableOpacity onPress={onPress} style={[s.button, outline && s.outline]}>
+    <Text style={[s.buttonText, outline && { color: MAROON }]}>{title}</Text>
   </TouchableOpacity>
 }
 
-function Card({title,children,style}: {title?:string;children:React.ReactNode;style?:any}) {
-  return <View style={[s.card,style]}>
-    {title?<Text style={s.cardTitle}>{title}</Text>:null}
+function Card({ title, children, style }: { title?: string; children: React.ReactNode; style?: any }) {
+  return <View style={[s.card, style]}>
+    {title ? <Text style={s.cardTitle}>{title}</Text> : null}
     {children}
   </View>
 }
 
-function Field({label,value,onChange,secure=false,keyboardType}: {
-  label:string;
-  value:string;
-  onChange:(v:string)=>void;
-  secure?:boolean;
-  keyboardType?:'numeric'|'email-address';
+function Field({ label, value, onChange, secure = false, keyboardType }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  secure?: boolean;
+  keyboardType?: 'numeric' | 'email-address';
 }) {
-  return <View style={{marginBottom:13}}>
+  return <View style={{ marginBottom: 13 }}>
     <Text style={s.fieldLabel}>{label}</Text>
     <TextInput
       placeholder={label}
@@ -200,16 +200,16 @@ function Field({label,value,onChange,secure=false,keyboardType}: {
 }
 
 export default function NextRep() {
-  const {width}=useWindowDimensions();
-  const wide=width>=850;
+  const { width } = useWindowDimensions();
+  const wide = width >= 850;
 
-  const [showWelcome,setShowWelcome]=useState(true);
-  const [role,setRole]=useState<Role>('Player');
-  const [logged,setLogged]=useState(false);
-  const [email,setEmail]=useState('');
-  const [password,setPassword]=useState('');
-  const [token,setToken]=useState('');
-  const [profile,setProfile]=useState<PlayerProfile|null>(null);
+  const [showWelcome, setShowWelcome] = useState(true);
+  const [role, setRole] = useState<Role>('Player');
+  const [logged, setLogged] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [token, setToken] = useState('');
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() => profileToDraft(null));
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
@@ -217,32 +217,32 @@ export default function NextRep() {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState('');
   const profileRequestBusy = useRef(false);
-  const [currentUser,setCurrentUser]=useState<LoggedInUser|null>(null);
-  const [loginLoading,setLoginLoading]=useState(false);
+  const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
 
-  const [authMode,setAuthMode]=useState<'login'|'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
-const [firstName,setFirstName]=useState('');
-const [lastName,setLastName]=useState('');
-const [confirmPassword,setConfirmPassword]=useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
-const [registerLoading,setRegisterLoading]=useState(false);
+  const [registerLoading, setRegisterLoading] = useState(false);
 
-  const [page,setPage]=useState('Home');
-  const [results,setResults]=useState<Result[]>([]);
-  const [metric,setMetric]=useState<Metric>('Squat');
-  const [value,setValue]=useState('');
-  const [goalMetric,setGoalMetric]=useState<Metric>('Squat');
-  const [goalValue,setGoalValue]=useState('');
-  const [goals,setGoals]=useState<
-    Partial<Record<Metric,number>>
+  const [page, setPage] = useState('Home');
+  const [results, setResults] = useState<Result[]>([]);
+  const [metric, setMetric] = useState<Metric>('Squat');
+  const [value, setValue] = useState('');
+  const [goalMetric, setGoalMetric] = useState<Metric>('Squat');
+  const [goalValue, setGoalValue] = useState('');
+  const [goals, setGoals] = useState<
+    Partial<Record<Metric, number>>
   >({});
 
-  const [inviteEmail,setInviteEmail]=useState('');
-  const [teamName,setTeamName]=useState('');
-  const [teamSport,setTeamSport]=useState('Football');
-  const [teams,setTeams]=useState<Team[]>([]);
-  const [teamInvitations,setTeamInvitations]=useState<TeamInvitation[]>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [teamName, setTeamName] = useState('');
+  const [teamSport, setTeamSport] = useState('Football');
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [teamInvitations, setTeamInvitations] = useState<TeamInvitation[]>([]);
 
   // Private invitation codes are held only in temporary component state.
   const [claimCodes, setClaimCodes] = useState<Record<number, string>>({});
@@ -252,124 +252,124 @@ const [registerLoading,setRegisterLoading]=useState(false);
   // Prevent overlapping requests and stale updates after logout.
   const invitationSession = useRef(0);
   const invitationRequestBusy = useRef(false);
-  const [teamMembers,setTeamMembers]=useState<TeamMember[]>([]);
-  const [selectedTeamId,setSelectedTeamId]=useState<number|null>(null);
-  const [teamLoading,setTeamLoading]=useState(false);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  const [teamLoading, setTeamLoading] = useState(false);
   const [analyticsRevision, setAnalyticsRevision] = useState(0);
-  const [announcements,setAnnouncements]=useState<string[]>([
+  const [announcements, setAnnouncements] = useState<string[]>([
     'Welcome to NextRep! Testing day is coming up.'
   ]);
-  const [announcement,setAnnouncement]=useState('');
-  const [pending,setPending]=useState(7);
+  const [announcement, setAnnouncement] = useState('');
+  const [pending, setPending] = useState(7);
 
-  const latest=useMemo(()=>
+  const latest = useMemo(() =>
     Object.fromEntries(
-      metrics.map(m=>[
+      metrics.map(m => [
         m,
-        results.filter(r=>r.metric===m).slice(-1)[0]?.value
+        results.filter(r => r.metric === m).slice(-1)[0]?.value
       ])
-    ) as Partial<Record<Metric,number>>,
+    ) as Partial<Record<Metric, number>>,
     [results]
   );
 
-  const history=results.filter(r=>r.metric===metric);
-  const min=history.length?Math.min(...history.map(r=>r.value)):0;
-  const max=history.length?Math.max(...history.map(r=>r.value)):0;
+  const history = results.filter(r => r.metric === metric);
+  const min = history.length ? Math.min(...history.map(r => r.value)) : 0;
+  const max = history.length ? Math.max(...history.map(r => r.value)) : 0;
 
   async function loadTeamData(
-    authToken:string,
-    userRole:'player'|'coach'
-  ){
-    try{
+    authToken: string,
+    userRole: 'player' | 'coach'
+  ) {
+    try {
       setTeamLoading(true);
 
-      const userTeams=await getMyTeams(authToken);
+      const userTeams = await getMyTeams(authToken);
       setTeams(userTeams);
 
-      const firstTeamId=userTeams.length>0
-        ?userTeams[0].id
-        :null;
+      const firstTeamId = userTeams.length > 0
+        ? userTeams[0].id
+        : null;
 
       setSelectedTeamId(firstTeamId);
 
-      if(userRole==='player'){
-        const invitations=await getMyInvitations(authToken);
+      if (userRole === 'player') {
+        const invitations = await getMyInvitations(authToken);
         setTeamInvitations(invitations);
         setTeamMembers([]);
-      }else{
+      } else {
         setTeamInvitations([]);
 
-        if(firstTeamId){
-          const members=await getTeamMembers(
+        if (firstTeamId) {
+          const members = await getTeamMembers(
             authToken,
             firstTeamId
           );
           setTeamMembers(members);
-        }else{
+        } else {
           setTeamMembers([]);
         }
       }
 
-    }catch(error){
-      console.log('Could not load team data:',error);
+    } catch (error) {
+      console.log('Could not load team data:', error);
       setTeams([]);
       setTeamInvitations([]);
       setTeamMembers([]);
       setSelectedTeamId(null);
-    }finally{
+    } finally {
       setTeamLoading(false);
     }
   }
-async function loadPlayerPerformanceData(
-  authToken:string
-){
-  try{
-    const [
-      savedResults,
-      savedGoals
-    ]=await Promise.all([
-      getMyPerformanceResults(authToken),
-      getMyGoals(authToken)
-    ]);
+  async function loadPlayerPerformanceData(
+    authToken: string
+  ) {
+    try {
+      const [
+        savedResults,
+        savedGoals
+      ] = await Promise.all([
+        getMyPerformanceResults(authToken),
+        getMyGoals(authToken)
+      ]);
 
-    const cleanResults:Result[]=
-      savedResults.map((r:any)=>({
-        id:r.id,
-        metric:r.metric as Metric,
-        value:Number(r.value),
-        status:r.status,
-        recordedAt:r.recordedAt
-      }));
+      const cleanResults: Result[] =
+        savedResults.map((r: any) => ({
+          id: r.id,
+          metric: r.metric as Metric,
+          value: Number(r.value),
+          status: r.status,
+          recordedAt: r.recordedAt
+        }));
 
-    setResults(cleanResults);
+      setResults(cleanResults);
 
-    const goalMap:
-      Partial<Record<Metric,number>>={};
+      const goalMap:
+        Partial<Record<Metric, number>> = {};
 
-    savedGoals.forEach((g:any)=>{
-      const goalMetric=
-        g.metric as Metric;
+      savedGoals.forEach((g: any) => {
+        const goalMetric =
+          g.metric as Metric;
 
-      if(metrics.includes(goalMetric)){
-        goalMap[goalMetric]=
-          Number(g.targetValue);
-      }
-    });
+        if (metrics.includes(goalMetric)) {
+          goalMap[goalMetric] =
+            Number(g.targetValue);
+        }
+      });
 
-    setGoals(goalMap);
+      setGoals(goalMap);
 
-  }catch(error){
-    console.log(
-      'Could not load player performance:',
-      error
-    );
+    } catch (error) {
+      console.log(
+        'Could not load player performance:',
+        error
+      );
 
-    setResults([]);
-    setGoals({});
+      setResults([]);
+      setGoals({});
+    }
   }
-}
-  async function handleCreateTeam(){
-    if(!teamName.trim()){
+  async function handleCreateTeam() {
+    if (!teamName.trim()) {
       Alert.alert(
         'Missing Team Name',
         'Enter a name for your team.'
@@ -377,20 +377,20 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    try{
+    try {
       setTeamLoading(true);
 
-      const createdTeam=await createTeam(
+      const createdTeam = await createTeam(
         token,
         teamName.trim(),
         teamSport.trim()
       );
 
-      const userTeams=await getMyTeams(token);
+      const userTeams = await getMyTeams(token);
       setTeams(userTeams);
       setSelectedTeamId(createdTeam.id);
 
-      const members=await getTeamMembers(
+      const members = await getTeamMembers(
         token,
         createdTeam.id
       );
@@ -403,46 +403,46 @@ async function loadPlayerPerformanceData(
         `${createdTeam.name} was created successfully.`
       );
 
-    }catch(error){
-      const message=
+    } catch (error) {
+      const message =
         error instanceof Error
-          ?error.message
-          :'Could not create team';
+          ? error.message
+          : 'Could not create team';
 
-      Alert.alert('Team Error',message);
+      Alert.alert('Team Error', message);
 
-    }finally{
+    } finally {
       setTeamLoading(false);
     }
   }
 
-  async function handleSelectTeam(teamId:number){
-    try{
+  async function handleSelectTeam(teamId: number) {
+    try {
       setSelectedTeamId(teamId);
       setTeamLoading(true);
 
-      const members=await getTeamMembers(
+      const members = await getTeamMembers(
         token,
         teamId
       );
 
       setTeamMembers(members);
 
-    }catch(error){
-      const message=
+    } catch (error) {
+      const message =
         error instanceof Error
-          ?error.message
-          :'Could not load team members';
+          ? error.message
+          : 'Could not load team members';
 
-      Alert.alert('Team Error',message);
+      Alert.alert('Team Error', message);
 
-    }finally{
+    } finally {
       setTeamLoading(false);
     }
   }
 
-  async function handleInvitePlayer(){
-    if(!selectedTeamId){
+  async function handleInvitePlayer() {
+    if (!selectedTeamId) {
       Alert.alert(
         'No Team Selected',
         'Create or select a team before inviting a player.'
@@ -450,7 +450,7 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    if(!inviteEmail.trim()){
+    if (!inviteEmail.trim()) {
       Alert.alert(
         'Missing Email',
         'Enter the player email you want to invite.'
@@ -458,10 +458,10 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    try{
+    try {
       setTeamLoading(true);
 
-      const invitation=await inviteToTeam(
+      const invitation = await inviteToTeam(
         token,
         selectedTeamId,
         inviteEmail.trim()
@@ -474,15 +474,15 @@ async function loadPlayerPerformanceData(
         `Invitation created for ${invitation.email}.`
       );
 
-    }catch(error){
-      const message=
+    } catch (error) {
+      const message =
         error instanceof Error
-          ?error.message
-          :'Could not send invitation';
+          ? error.message
+          : 'Could not send invitation';
 
-      Alert.alert('Invitation Error',message);
+      Alert.alert('Invitation Error', message);
 
-    }finally{
+    } finally {
       setTeamLoading(false);
     }
   }
@@ -632,22 +632,22 @@ async function loadPlayerPerformanceData(
   }
 
   async function handleLogin() {
-    if(!email.trim()||!password.trim()){
-      Alert.alert('Missing information','Enter your email and password.');
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('Missing information', 'Enter your email and password.');
       return;
     }
 
-    try{
+    try {
       setLoginLoading(true);
 
-      const result=await login(email.trim(),password);
+      const result = await login(email.trim(), password);
 
       setToken(result.token);
       setCurrentUser(result.user);
 
-      if(result.user.role==='coach'){
+      if (result.user.role === 'coach') {
         setRole('Coach');
-        await loadTeamData(result.token,'coach');
+        await loadTeamData(result.token, 'coach');
         setPage('Dashboard');
         setLogged(true);
         return;
@@ -672,86 +672,86 @@ async function loadPlayerPerformanceData(
         setProfileError(error instanceof Error ? error.message : 'Could not load your profile.');
       }
 
-      await loadTeamData(result.token,'player');
+      await loadTeamData(result.token, 'player');
 
       setPage('Home');
       setLogged(true);
 
-    }catch(error){
-      const message=error instanceof Error?error.message:'Login failed';
-      Alert.alert('Login failed',message);
-    }finally{
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Login failed';
+      Alert.alert('Login failed', message);
+    } finally {
       setLoginLoading(false);
     }
   }
 
 
-  async function handleRegister(){
-  if(
-    !firstName.trim()||
-    !lastName.trim()||
-    !email.trim()||
-    !password.trim()||
-    !confirmPassword.trim()
-  ){
-    Alert.alert(
-      'Missing information',
-      'Please complete all registration fields.'
-    );
-    return;
+  async function handleRegister() {
+    if (
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !email.trim() ||
+      !password.trim() ||
+      !confirmPassword.trim()
+    ) {
+      Alert.alert(
+        'Missing information',
+        'Please complete all registration fields.'
+      );
+      return;
+    }
+
+    if (password.length < 8) {
+      Alert.alert(
+        'Password too short',
+        'Password must be at least 8 characters.'
+      );
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert(
+        'Passwords do not match',
+        'Make sure both passwords are the same.'
+      );
+      return;
+    }
+
+    try {
+      setRegisterLoading(true);
+
+      await register(
+        firstName.trim(),
+        lastName.trim(),
+        email.trim(),
+        password,
+        role.toLowerCase() as 'player' | 'coach'
+      );
+
+      Alert.alert(
+        'Account created',
+        'Your NextRep account was created. You can now log in.'
+      );
+
+      setFirstName('');
+      setLastName('');
+      setPassword('');
+      setConfirmPassword('');
+      setAuthMode('login');
+
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Registration failed';
+
+      Alert.alert('Registration failed', message);
+
+    } finally {
+      setRegisterLoading(false);
+    }
   }
-
-  if(password.length<8){
-    Alert.alert(
-      'Password too short',
-      'Password must be at least 8 characters.'
-    );
-    return;
-  }
-
-  if(password!==confirmPassword){
-    Alert.alert(
-      'Passwords do not match',
-      'Make sure both passwords are the same.'
-    );
-    return;
-  }
-
-  try{
-    setRegisterLoading(true);
-
-    await register(
-      firstName.trim(),
-      lastName.trim(),
-      email.trim(),
-      password,
-      role.toLowerCase() as 'player'|'coach'
-    );
-
-    Alert.alert(
-      'Account created',
-      'Your NextRep account was created. You can now log in.'
-    );
-
-    setFirstName('');
-    setLastName('');
-    setPassword('');
-    setConfirmPassword('');
-    setAuthMode('login');
-
-  }catch(error){
-    const message=
-      error instanceof Error
-        ?error.message
-        :'Registration failed';
-
-    Alert.alert('Registration failed',message);
-
-  }finally{
-    setRegisterLoading(false);
-  }
-}
-  function handleLogout(){
+  function handleLogout() {
     invitationSession.current += 1;
     invitationRequestBusy.current = false;
     setTeamLoading(false);
@@ -859,14 +859,14 @@ async function loadPlayerPerformanceData(
     setProfileSuccess('');
   }
 
-  async function saveResult(){
-    const n=Number(value);
+  async function saveResult() {
+    const n = Number(value);
 
-    if(
-      !value.trim()||
-      !Number.isFinite(n)||
-      n<=0
-    ){
+    if (
+      !value.trim() ||
+      !Number.isFinite(n) ||
+      n <= 0
+    ) {
       Alert.alert(
         'Invalid result',
         'Enter a positive number.'
@@ -875,7 +875,7 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    if(role!=='Player'){
+    if (role !== 'Player') {
       Alert.alert(
         'Player Logging Only',
         'Coach testing entry will be connected separately.'
@@ -884,22 +884,22 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    try{
-      const saved=
+    try {
+      const saved =
         await logPerformanceResult(
           token,
           metric,
           n
         );
 
-      setResults(current=>[
+      setResults(current => [
         ...current,
         {
-          id:saved.id,
-          metric:saved.metric as Metric,
-          value:Number(saved.value),
-          status:saved.status,
-          recordedAt:saved.recordedAt
+          id: saved.id,
+          metric: saved.metric as Metric,
+          value: Number(saved.value),
+          status: saved.status,
+          recordedAt: saved.recordedAt
         }
       ]);
 
@@ -911,11 +911,11 @@ async function loadPlayerPerformanceData(
         `${metric} was saved to your account.`
       );
 
-    }catch(error){
-      const message=
+    } catch (error) {
+      const message =
         error instanceof Error
-          ?error.message
-          :'Could not save result';
+          ? error.message
+          : 'Could not save result';
 
       Alert.alert(
         'Save Error',
@@ -924,14 +924,14 @@ async function loadPlayerPerformanceData(
     }
   }
 
-  async function saveGoal(){
-    const n=Number(goalValue);
+  async function saveGoal() {
+    const n = Number(goalValue);
 
-    if(
-      !goalValue.trim()||
-      !Number.isFinite(n)||
-      n<=0
-    ){
+    if (
+      !goalValue.trim() ||
+      !Number.isFinite(n) ||
+      n <= 0
+    ) {
       Alert.alert(
         'Invalid goal',
         'Enter a positive number.'
@@ -940,15 +940,15 @@ async function loadPlayerPerformanceData(
       return;
     }
 
-    try{
-      const saved=
+    try {
+      const saved =
         await saveMyGoal(
           token,
           goalMetric,
           n
         );
 
-      setGoals(current=>({
+      setGoals(current => ({
         ...current,
         [saved.metric]:
           Number(saved.targetValue)
@@ -961,11 +961,11 @@ async function loadPlayerPerformanceData(
         `${saved.metric} goal saved.`
       );
 
-    }catch(error){
-      const message=
+    } catch (error) {
+      const message =
         error instanceof Error
-          ?error.message
-          :'Could not save goal';
+          ? error.message
+          : 'Could not save goal';
 
       Alert.alert(
         'Goal Error',
@@ -974,28 +974,28 @@ async function loadPlayerPerformanceData(
     }
   }
 
-  const nav=role==='Player'?navPlayer:navCoach;
+  const nav = role === 'Player' ? navPlayer : navCoach;
 
-  const selectedTeam=
-    teams.find(t=>t.id===selectedTeamId)
-    ??teams[0]
-    ??null;
+  const selectedTeam =
+    teams.find(t => t.id === selectedTeamId)
+    ?? teams[0]
+    ?? null;
 
-  const statCards=
+  const statCards =
     <View style={s.statGrid}>
-      {metrics.map(m=>{
-        const current=latest[m];
+      {metrics.map(m => {
+        const current = latest[m];
 
         return <View key={m} style={s.stat}>
           <Text style={s.muted}>{m}</Text>
 
           <Text style={s.statNumber}>
-            {current===undefined
-              ?'—'
-              :current
+            {current === undefined
+              ? '—'
+              : current
             }
 
-            {current!==undefined&&
+            {current !== undefined &&
               <Text style={s.statUnit}>
                 {' '}{units[m]}
               </Text>
@@ -1004,36 +1004,36 @@ async function loadPlayerPerformanceData(
 
           <Text
             style={
-              current===undefined
-                ?s.muted
-                :s.positive
+              current === undefined
+                ? s.muted
+                : s.positive
             }
           >
-            {current===undefined
-              ?'No result logged yet'
-              :'● Latest result'
+            {current === undefined
+              ? 'No result logged yet'
+              : '● Latest result'
             }
           </Text>
         </View>;
       })}
     </View>;
 
-  const progress=
+  const progress =
     <Card title="Progress Over Time">
       <View style={s.pills}>
-        {metrics.map(m=>
+        {metrics.map(m =>
           <TouchableOpacity
             key={m}
             style={[
               s.pill,
-              metric===m&&s.pillActive
+              metric === m && s.pillActive
             ]}
-            onPress={()=>setMetric(m)}
+            onPress={() => setMetric(m)}
           >
             <Text
               style={[
                 s.pillText,
-                metric===m&&{color:'white'}
+                metric === m && { color: 'white' }
               ]}
             >
               {m}
@@ -1042,8 +1042,8 @@ async function loadPlayerPerformanceData(
         )}
       </View>
 
-      {history.length===0
-        ?<View style={s.emptyState}>
+      {history.length === 0
+        ? <View style={s.emptyState}>
             <Text style={s.bodyBold}>
               No {metric} results yet
             </Text>
@@ -1052,28 +1052,28 @@ async function loadPlayerPerformanceData(
               Log your first {metric} result to start building your progress history.
             </Text>
           </View>
-        :<>
+        : <>
             <View style={s.graph}>
-              {history.map(r=>
-                <View key={r.id} style={s.graphCol}>
+              {history.map(r =>
+              <View key={r.id} style={s.graphCol}>
                   <View
-                    style={[
-                      s.graphBar,
-                      {
-                        height:Math.max(
-                          8,
-                          24+
-                          ((r.value-min)/(max-min||1))*120
-                        )
-                      }
-                    ]}
-                  />
+                  style={[
+                    s.graphBar,
+                    {
+                      height: Math.max(
+                        8,
+                        24 +
+                        ((r.value - min) / (max - min || 1)) * 120
+                      )
+                    }
+                  ]}
+                />
 
                   <Text style={s.graphLabel}>
                     {r.value}
                   </Text>
                 </View>
-              )}
+            )}
             </View>
 
             <Text style={s.muted}>
@@ -1083,39 +1083,39 @@ async function loadPlayerPerformanceData(
       }
     </Card>;
 
-  const goalCards=
+  const goalCards =
     <Card title="Current Goals">
-      {metrics.every(m=>goals[m]===undefined)
-        ?<Text style={s.muted}>
+      {metrics.every(m => goals[m] === undefined)
+        ? <Text style={s.muted}>
             No goals set yet. Choose a metric and set your first goal.
           </Text>
-        :metrics.map(m=>{
-            const goal=goals[m];
+        : metrics.map(m => {
+          const goal = goals[m];
 
-            if(goal===undefined){
-              return null;
-            }
+          if (goal === undefined) {
+            return null;
+          }
 
-            const current=latest[m];
+          const current = latest[m];
 
-            const lowerIsBetter=
-              m==='40 Yard Dash'||
-              m==='3 Cone Drill'||
-              m==='L Drill';
+          const lowerIsBetter =
+            m === '40 Yard Dash' ||
+            m === '3 Cone Drill' ||
+            m === 'L Drill';
 
-            const ratio=
-              current===undefined
-                ?0
-                :lowerIsBetter
-                  ?Math.min(1,goal/current)
-                  :Math.min(1,current/goal);
+          const ratio =
+            current === undefined
+              ? 0
+              : lowerIsBetter
+                ? Math.min(1, goal / current)
+                : Math.min(1, current / goal);
 
-            return <View key={m} style={s.goalRow}>
+          return <View key={m} style={s.goalRow}>
               <View style={s.space}>
                 <Text style={s.bodyBold}>{m}</Text>
 
                 <Text style={s.muted}>
-                  {current===undefined?'—':current}
+                  {current === undefined ? '—' : current}
                   {' / '}
                   {goal} {units[m]}
                 </Text>
@@ -1123,42 +1123,42 @@ async function loadPlayerPerformanceData(
 
               <View style={s.track}>
                 <View
-                  style={[
-                    s.fill,
-                    {
-                      width:
-                        `${Math.max(
-                          0,
-                          Math.min(
-                            100,
-                            ratio*100
-                          )
-                        )}%`
-                    }
-                  ]}
-                />
+                style={[
+                  s.fill,
+                  {
+                    width:
+                      `${Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          ratio * 100
+                        )
+                      )}%`
+                  }
+                ]}
+              />
               </View>
             </View>;
-          })
+        })
       }
 
       <Btn
         title="Edit Goals"
         outline
-        onPress={()=>setPage('Goals')}
+        onPress={() => setPage('Goals')}
       />
     </Card>;
 
-  const activity=
+  const activity =
     <Card title="Recent Activity">
-      {results.length===0
-        ?<Text style={s.muted}>
+      {results.length === 0
+        ? <Text style={s.muted}>
             No results logged yet.
           </Text>
-        :results
+        : results
           .slice(-5)
           .reverse()
-          .map(r=>
+          .map(r =>
             <View key={r.id} style={s.activity}>
               <Text style={s.accent}>↑</Text>
 
@@ -1178,18 +1178,18 @@ async function loadPlayerPerformanceData(
       }
     </Card>;
 
-  const logForm=
+  const logForm =
     <Card title="Log New Result">
       <Text style={s.muted}>Select a test</Text>
 
       <View style={s.pills}>
-        {metrics.map(m=>
+        {metrics.map(m =>
           <TouchableOpacity
             key={m}
-            style={[s.pill,metric===m&&s.pillActive]}
-            onPress={()=>setMetric(m)}
+            style={[s.pill, metric === m && s.pillActive]}
+            onPress={() => setMetric(m)}
           >
-            <Text style={[s.pillText,metric===m&&{color:'white'}]}>{m}</Text>
+            <Text style={[s.pillText, metric === m && { color: 'white' }]}>{m}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -1201,7 +1201,7 @@ async function loadPlayerPerformanceData(
         keyboardType="numeric"
       />
 
-      <Btn title="Save Result" onPress={saveResult}/>
+      <Btn title="Save Result" onPress={saveResult} />
 
       <Text style={s.footnote}>
         Results are saved to your NextRep account.
@@ -1219,13 +1219,13 @@ async function loadPlayerPerformanceData(
     />
   );
 
-    if(showWelcome)
-  return <SafeAreaView style={s.welcomeScreen}>
+  if (showWelcome)
+    return <SafeAreaView style={s.welcomeScreen}>
     <TouchableOpacity
-      style={s.welcomePress}
-      activeOpacity={1}
-      onPress={()=>setShowWelcome(false)}
-    >
+        style={s.welcomePress}
+        activeOpacity={1}
+        onPress={() => setShowWelcome(false)}
+      >
       <View style={s.welcomeCenter}>
         <Text style={s.welcomeLogo}>
           Next<Text style={s.welcomeRep}>Rep</Text>
@@ -1244,50 +1244,50 @@ async function loadPlayerPerformanceData(
 
 
 
-  if(!logged)
+  if (!logged)
     return <SafeAreaView style={s.loginRoot}>
       <ScrollView
         contentContainerStyle={[
           s.loginWrap,
-          {flexDirection:wide?'row':'column'}
+          { flexDirection: wide ? 'row' : 'column' }
         ]}
       >
-        <View style={[s.loginBrand,{width:wide?'48%':'100%'}]}>
+        <View style={[s.loginBrand, { width: wide ? '48%' : '100%' }]}>
           <Text style={s.logoBig}>
-            Next<Text style={{color:'#e24d70'}}>Rep</Text>
+            Next<Text style={{ color: '#e24d70' }}>Rep</Text>
           </Text>
 
           <Text style={s.tagline}>
   TRACK
-  <Text style={{color:'#e24d70'}}>   |   </Text>
+  <Text style={{ color: '#e24d70' }}>   |   </Text>
   IMPROVE
-  <Text style={{color:'#e24d70'}}>   |   </Text>
+  <Text style={{ color: '#e24d70' }}>   |   </Text>
   COMPETE
 </Text>
           <Text style={s.motto}>A STRONGER TOMORROW STARTS TODAY.</Text>
           <Text style={s.brandFoot}> - BECOME BETTER EVERY REP</Text>
         </View>
 
-        <View style={[s.loginPanel,{width:wide?'52%':'100%'}]}>
+        <View style={[s.loginPanel, { width: wide ? '52%' : '100%' }]}>
           <Text style={s.loginTitle}>
-            {authMode==='login'?'Welcome to NextRep':'Create Your Account'}
+            {authMode === 'login' ? 'Welcome to NextRep' : 'Create Your Account'}
           </Text>
 
-          <Text style={[s.muted,{fontSize:17,marginBottom:28}]}>
-            {authMode==='login'
-              ?'Log in to track your progress and build a Stronger Future!'
-              :'Create your NextRep account to start tracking your progress. '}
+          <Text style={[s.muted, { fontSize: 17, marginBottom: 28 }]}>
+            {authMode === 'login'
+              ? 'Log in to track your progress and build a Stronger Future!'
+              : 'Create your NextRep account to start tracking your progress. '}
           </Text>
 
-          {authMode==='register'&&<>
+          {authMode === 'register' && <>
             <View style={s.roleRow}>
-              {(['Player','Coach'] as Role[]).map(r=>
+              {(['Player', 'Coach'] as Role[]).map(r =>
                 <TouchableOpacity
                   key={r}
-                  onPress={()=>setRole(r)}
-                  style={[s.roleButton,role===r&&s.roleSelected]}
+                  onPress={() => setRole(r)}
+                  style={[s.roleButton, role === r && s.roleSelected]}
                 >
-                  <Text style={[s.bodyBold,role===r&&{color:'white'}]}>
+                  <Text style={[s.bodyBold, role === r && { color: 'white' }]}>
                     {r}
                   </Text>
                 </TouchableOpacity>
@@ -1321,7 +1321,7 @@ async function loadPlayerPerformanceData(
             secure
           />
 
-          {authMode==='register'&&
+          {authMode === 'register' &&
             <Field
               label="Confirm Password"
               value={confirmPassword}
@@ -1330,61 +1330,61 @@ async function loadPlayerPerformanceData(
             />
           }
 
-          {authMode==='login'
-            ?<Btn
-                title={loginLoading?'Logging In...':'Log In'}
-                onPress={handleLogin}
-              />
-            :<Btn
-                title={registerLoading?'Creating Account...':'Create Account'}
-                onPress={handleRegister}
-              />
+          {authMode === 'login'
+            ? <Btn
+              title={loginLoading ? 'Logging In...' : 'Log In'}
+              onPress={handleLogin}
+            />
+            : <Btn
+              title={registerLoading ? 'Creating Account...' : 'Create Account'}
+              onPress={handleRegister}
+            />
           }
 
           <TouchableOpacity
-            onPress={()=>{
+            onPress={() => {
               setPassword('');
               setConfirmPassword('');
-              setAuthMode(authMode==='login'?'register':'login');
+              setAuthMode(authMode === 'login' ? 'register' : 'login');
             }}
           >
             <Text style={s.authSwitch}>
-              {authMode==='login'
-                ?"Don't have an account? Create one"
-                :'Already have an account? Log in'}
+              {authMode === 'login'
+                ? "Don't have an account? Create one"
+                : 'Already have an account? Log in'}
             </Text>
           </TouchableOpacity>
 
           <Text style={s.footnote}>
-            {authMode==='login'
-              ?'Log in using your NextRep account.'
-              :'Passwords must be at least 8 characters.'}
+            {authMode === 'login'
+              ? 'Log in using your NextRep account.'
+              : 'Passwords must be at least 8 characters.'}
           </Text>
         </View>
       </ScrollView>
     </SafeAreaView>;
 
-  const fullName=currentUser
-    ?`${currentUser.firstName} ${currentUser.lastName}`
-    :'Player';
+  const fullName = currentUser
+    ? `${currentUser.firstName} ${currentUser.lastName}`
+    : 'Player';
 
-  const initials=currentUser
-    ?`${currentUser.firstName?.[0]||''}${currentUser.lastName?.[0]||''}`.toUpperCase()
-    :role==='Player'?'P':'C';
+  const initials = currentUser
+    ? `${currentUser.firstName?.[0] || ''}${currentUser.lastName?.[0] || ''}`.toUpperCase()
+    : role === 'Player' ? 'P' : 'C';
 
   return <SafeAreaView style={s.app}>
-    <View style={[s.shell,{flexDirection:wide?'row':'column'}]}>
+    <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
 
-      <View style={[s.sidebar,{width:wide?210:'100%'}]}>
+      <View style={[s.sidebar, { width: wide ? 210 : '100%' }]}>
         <Text style={s.logo}>
-          Next<Text style={{color:'#e24d70'}}>Rep</Text>
+          Next<Text style={{ color: '#e24d70' }}>Rep</Text>
         </Text>
 
         <ScrollView
           horizontal={!wide}
-          contentContainerStyle={{gap:5}}
+          contentContainerStyle={{ gap: 5 }}
         >
-          {nav.map(n=>
+          {nav.map(n =>
             <TouchableOpacity
               key={n}
               onPress={() => {
@@ -1392,9 +1392,9 @@ async function loadPlayerPerformanceData(
                 if (page === 'Profile' && n !== 'Profile' && editingProfile) cancelProfileEdit();
                 setPage(n);
               }}
-              style={[s.navItem,page===n&&s.navActive]}
+              style={[s.navItem, page === n && s.navActive]}
             >
-              <Text style={[s.navText,page===n&&{color:'white'}]}>
+              <Text style={[s.navText, page === n && { color: 'white' }]}>
                 {n}
               </Text>
             </TouchableOpacity>
@@ -1411,37 +1411,37 @@ async function loadPlayerPerformanceData(
         <View style={s.topbar}>
           <View>
             <Text style={s.heading}>
-              {role==='Player'?'Player Dashboard':'Team Dashboard'}
+              {role === 'Player' ? 'Player Dashboard' : 'Team Dashboard'}
             </Text>
 
             <Text style={s.muted}>
-              {role==='Player'
-                ?'Individual progress and performance'
-                :`${selectedTeam?.name ?? 'No team selected'} • Team overview`}
+              {role === 'Player'
+                ? 'Individual progress and performance'
+                : `${selectedTeam?.name ?? 'No team selected'} • Team overview`}
             </Text>
           </View>
 
           <Text style={s.avatar}>{initials}</Text>
         </View>
 
-        {role==='Player'?<>
-          {page==='Home'&&<>
+        {role === 'Player' ? <>
+          {page === 'Home' && <>
             <Card>
               <Text style={s.hello}>
-                Welcome back, {currentUser?.firstName||'Player'}!
+                Welcome back, {currentUser?.firstName || 'Player'}!
               </Text>
 
               <Text style={s.playerName}>{fullName}</Text>
 
               <Text style={s.muted}>
-                #{profile?.jerseyNumber??'—'} | {profile?.position??'Position not set'} | {profile?.classYear??'Class year not set'}
+                #{profile?.jerseyNumber ?? '—'} | {profile?.position ?? 'Position not set'} | {profile?.classYear ?? 'Class year not set'}
               </Text>
 
               <Text style={s.muted}>
-                Height: {formatHeight(profile?.height)}   Weight: {profile?.weight??'—'} lbs
+                Height: {formatHeight(profile?.height)}   Weight: {profile?.weight ?? '—'} lbs
               </Text>
 
-              <Text style={[s.positive,{marginTop:12}]}>
+              <Text style={[s.positive, { marginTop: 12 }]}>
                 ● Logged In
               </Text>
               <Btn title="View / Edit Profile" outline onPress={() => setPage('Profile')} />
@@ -1449,22 +1449,22 @@ async function loadPlayerPerformanceData(
 
             {statCards}
 
-            <View style={[s.columns,{flexDirection:wide?'row':'column'}]}>
-              <View style={{flex:1}}>{progress}</View>
-              <View style={{flex:1}}>{goalCards}</View>
+            <View style={[s.columns, { flexDirection: wide ? 'row' : 'column' }]}>
+              <View style={{ flex: 1 }}>{progress}</View>
+              <View style={{ flex: 1 }}>{goalCards}</View>
             </View>
 
             {activity}
 
             <Btn
               title="＋ Log New Result"
-              onPress={()=>setPage('Log Numbers')}
+              onPress={() => setPage('Log Numbers')}
             />
           </>}
-          {page==='Team'&&<>
+          {page === 'Team' && <>
             <Card title="My Team">
               <TouchableOpacity
-                style={[s.smallButton, teamLoading && {opacity:0.5}]}
+                style={[s.smallButton, teamLoading && { opacity: 0.5 }]}
                 disabled={teamLoading}
                 onPress={handleRefreshInvitations}
               >
@@ -1478,18 +1478,18 @@ async function loadPlayerPerformanceData(
               </Text>}
 
               {!!invitationSuccess && <View style={s.invitationSuccessBox}>
-                <Text style={{color:'#166534',fontWeight:'600'}}>
+                <Text style={{ color: '#166534', fontWeight: '600' }}>
                   {invitationSuccess}
                 </Text>
               </View>}
 
               {!!invitationError && <View style={s.invitationErrorBox}>
-                <Text style={{color:'#b91c1c',fontWeight:'600'}}>
+                <Text style={{ color: '#b91c1c', fontWeight: '600' }}>
                   {invitationError}
                 </Text>
               </View>}
 
-              {teamInvitations.length>0 && <>
+              {teamInvitations.length > 0 && <>
                 <Text style={s.playerName}>
                   Pending Invitations ({teamInvitations.length})
                 </Text>
@@ -1510,7 +1510,7 @@ async function loadPlayerPerformanceData(
 
                       {requiresCode && <View style={s.rosterClaimBox}>
                         <Text style={s.bodyBold}>Connect Your Player Account</Text>
-                        <Text style={{fontSize:16,fontWeight:'700',color:MAROON}}>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: MAROON }}>
                           {invitation.roster_first_name} {invitation.roster_last_name}
                           {invitation.roster_jersey_number != null
                             ? ` — #${invitation.roster_jersey_number}` : ''}
@@ -1529,7 +1529,7 @@ async function loadPlayerPerformanceData(
                           editable={!teamLoading}
                           value={code}
                           onChangeText={value => {
-                            setClaimCodes(previous => ({...previous, [invitation.id]: value}));
+                            setClaimCodes(previous => ({ ...previous, [invitation.id]: value }));
                             setInvitationError('');
                           }}
                         />
@@ -1539,7 +1539,7 @@ async function loadPlayerPerformanceData(
                       </View>}
 
                       <TouchableOpacity
-                        style={[s.smallButton, disabled && {opacity:0.5}]}
+                        style={[s.smallButton, disabled && { opacity: 0.5 }]}
                         disabled={disabled}
                         onPress={() => handleAcceptInvitation(invitation.id)}
                       >
@@ -1552,11 +1552,11 @@ async function loadPlayerPerformanceData(
                 })}
               </>}
 
-              {teams.length>0 && <>
+              {teams.length > 0 && <>
                 <Text style={s.playerName}>My Teams</Text>
                 {teams.map(team => (
                   <View key={team.id} style={s.activity}>
-                    <View style={{flex:1}}>
+                    <View style={{ flex: 1 }}>
                       <Text style={s.bodyBold}>{team.name}</Text>
                       <Text style={s.muted}>{team.sport || 'Sport not set'}</Text>
                     </View>
@@ -1565,7 +1565,7 @@ async function loadPlayerPerformanceData(
                 ))}
               </>}
 
-              {!teamLoading && !invitationError && teams.length===0 && teamInvitations.length===0 &&
+              {!teamLoading && !invitationError && teams.length === 0 && teamInvitations.length === 0 &&
                 <Text style={s.muted}>
                   You do not have any team memberships or pending invitations yet. Ask your coach to invite you.
                 </Text>
@@ -1573,26 +1573,26 @@ async function loadPlayerPerformanceData(
             </Card>
           </>}
 
-          {page==='Log Numbers'&&logForm}
+          {page === 'Log Numbers' && logForm}
 
-          {page==='Progress'&&<>
+          {page === 'Progress' && <>
             {statCards}
             {progress}
             {activity}
           </>}
 
-          {page==='Goals'&&<>
+          {page === 'Goals' && <>
             {goalCards}
 
             <Card title="Set a Goal">
               <View style={s.pills}>
-                {metrics.map(m=>
+                {metrics.map(m =>
                   <TouchableOpacity
                     key={m}
-                    style={[s.pill,goalMetric===m&&s.pillActive]}
-                    onPress={()=>setGoalMetric(m)}
+                    style={[s.pill, goalMetric === m && s.pillActive]}
+                    onPress={() => setGoalMetric(m)}
                   >
-                    <Text style={[s.pillText,goalMetric===m&&{color:'white'}]}>
+                    <Text style={[s.pillText, goalMetric === m && { color: 'white' }]}>
                       {m}
                     </Text>
                   </TouchableOpacity>
@@ -1606,11 +1606,11 @@ async function loadPlayerPerformanceData(
                 keyboardType="numeric"
               />
 
-              <Btn title="Save Goal" onPress={saveGoal}/>
+              <Btn title="Save Goal" onPress={saveGoal} />
             </Card>
           </>}
 
-          {page==='Photos'&&
+          {page === 'Photos' &&
             <Card title="Progress Photos">
               <Text style={s.muted}>
                 Photo upload and storage will be available after backend integration.
@@ -1618,14 +1618,14 @@ async function loadPlayerPerformanceData(
             </Card>
           }
 
-          {page==='Profile'&&
+          {page === 'Profile' &&
             <Card title="Player Profile">
               <Text style={s.playerName}>{fullName}</Text>
               {!!profileError && <View style={s.invitationErrorBox}>
-                <Text style={{color:'#b91c1c'}}>{profileError}</Text>
+                <Text style={{ color: '#b91c1c' }}>{profileError}</Text>
               </View>}
               {!!profileSuccess && <View style={s.invitationSuccessBox}>
-                <Text style={{color:'#166534'}}>{profileSuccess}</Text>
+                <Text style={{ color: '#166534' }}>{profileSuccess}</Text>
               </View>}
               {editingProfile ? <>
                 <Text style={s.muted}>
@@ -1639,57 +1639,57 @@ async function loadPlayerPerformanceData(
                   ['weight', 'Weight (lbs)', 'decimal-pad', 8],
                   ['classYear', 'Class year', 'default', 240]
                 ] as const).map(([key, label, keyboard, maxLength]) => (
-                  <View key={key} style={{gap:5}}>
+                  <View key={key} style={{ gap: 5 }}>
                     <Text style={s.fieldLabel}>{label}</Text>
                     <TextInput style={s.input} placeholder={label}
                       value={profileDraft[key]} keyboardType={keyboard}
                       editable={!profileBusy && !teamLoading} maxLength={maxLength}
-                      onChangeText={value => setProfileDraft(previous => ({...previous, [key]:value}))} />
+                      onChangeText={value => setProfileDraft(previous => ({ ...previous, [key]: value }))} />
                   </View>
                 ))}
-                <TouchableOpacity style={[s.button,(profileBusy || teamLoading) && {opacity:0.5}]}
+                <TouchableOpacity style={[s.button, (profileBusy || teamLoading) && { opacity: 0.5 }]}
                   disabled={profileBusy || teamLoading} onPress={handleSaveProfile}>
                   <Text style={s.buttonText}>{profileBusy ? 'Saving...' : 'Save Profile'}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[s.button,s.outline]} disabled={profileBusy || teamLoading}
+                <TouchableOpacity style={[s.button, s.outline]} disabled={profileBusy || teamLoading}
                   onPress={cancelProfileEdit}>
-                  <Text style={[s.buttonText,{color:MAROON}]}>Cancel</Text>
+                  <Text style={[s.buttonText, { color: MAROON }]}>Cancel</Text>
                 </TouchableOpacity>
               </> : <>
                 <Text style={s.muted}>
-                  #{profile?.jerseyNumber??'—'} • {profile?.position??'Position not set'} • {profile?.classYear??'Class year not set'}
+                  #{profile?.jerseyNumber ?? '—'} • {profile?.position ?? 'Position not set'} • {profile?.classYear ?? 'Class year not set'}
                 </Text>
                 <Text style={s.muted}>
-                  Height: {formatHeight(profile?.height)} • Weight: {profile?.weight??'—'} lbs
+                  Height: {formatHeight(profile?.height)} • Weight: {profile?.weight ?? '—'} lbs
                 </Text>
                 <Text style={s.footnote}>
                   When you link a roster invitation, available roster information fills your missing profile fields once.
                   You can edit your personal information later without changing the coach's roster.
                 </Text>
                 {!profileLoaded && <Text style={s.muted}>Refresh your profile before editing.</Text>}
-                <TouchableOpacity style={[s.button,(!profileLoaded || profileBusy || teamLoading) && {opacity:0.5}]}
+                <TouchableOpacity style={[s.button, (!profileLoaded || profileBusy || teamLoading) && { opacity: 0.5 }]}
                   disabled={!profileLoaded || profileBusy || teamLoading} onPress={beginProfileEdit}>
                   <Text style={s.buttonText}>Edit Profile</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[s.button,s.outline,(profileBusy || teamLoading) && {opacity:0.5}]}
+                <TouchableOpacity style={[s.button, s.outline, (profileBusy || teamLoading) && { opacity: 0.5 }]}
                   disabled={profileBusy || teamLoading} onPress={handleRefreshProfile}>
-                  <Text style={[s.buttonText,{color:MAROON}]}>{profileBusy ? 'Refreshing...' : 'Refresh Profile'}</Text>
+                  <Text style={[s.buttonText, { color: MAROON }]}>{profileBusy ? 'Refreshing...' : 'Refresh Profile'}</Text>
                 </TouchableOpacity>
               </>}
             </Card>
           }
-        </>:<>
+        </> : <>
 
-          {page==='Dashboard'&&<>
+          {page === 'Dashboard' && <>
             {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
               teamId={selectedTeam.id} revision={analyticsRevision} />
               : <Card title="Team Dashboard"><Text style={s.muted}>Create a team to see live statistics.</Text></Card>}
             {roster}
-            <Btn title="Enter Testing Results" onPress={()=>setPage('Testing')} />
+            <Btn title="Enter Testing Results" onPress={() => setPage('Testing')} />
           </>}
 
-          {page==='Team'&&<>
-            {teamLoading&&
+          {page === 'Team' && <>
+            {teamLoading &&
               <Card title="Team">
                 <Text style={s.muted}>
                   Loading team information...
@@ -1697,7 +1697,7 @@ async function loadPlayerPerformanceData(
               </Card>
             }
 
-            {!teamLoading&&teams.length===0&&
+            {!teamLoading && teams.length === 0 &&
               <Card title="Create Your Team">
                 <Text style={s.muted}>
                   Create a team before inviting players.
@@ -1722,29 +1722,29 @@ async function loadPlayerPerformanceData(
               </Card>
             }
 
-            {!teamLoading&&teams.length>0&&<>
-              <Card title={selectedTeam?.name||'Team Management'}>
-                {teams.length>1&&<>
+            {!teamLoading && teams.length > 0 && <>
+              <Card title={selectedTeam?.name || 'Team Management'}>
+                {teams.length > 1 && <>
                   <Text style={s.muted}>
                     Select a team
                   </Text>
 
                   <View style={s.pills}>
-                    {teams.map(team=>
+                    {teams.map(team =>
                       <TouchableOpacity
                         key={team.id}
                         style={[
                           s.pill,
-                          selectedTeamId===team.id&&s.pillActive
+                          selectedTeamId === team.id && s.pillActive
                         ]}
-                        onPress={()=>
+                        onPress={() =>
                           handleSelectTeam(team.id)
                         }
                       >
                         <Text
                           style={[
                             s.pillText,
-                            selectedTeamId===team.id&&{color:'white'}
+                            selectedTeamId === team.id && { color: 'white' }
                           ]}
                         >
                           {team.name}
@@ -1776,11 +1776,11 @@ async function loadPlayerPerformanceData(
               </Card>
 
               <Card title="Team Members">
-                {teamMembers.length===0
-                  ?<Text style={s.muted}>
+                {teamMembers.length === 0
+                  ? <Text style={s.muted}>
                       No members found yet.
                     </Text>
-                  :teamMembers.map(member=>
+                  : teamMembers.map(member =>
                     <View key={member.id} style={s.activity}>
                       <View>
                         <Text style={s.bodyBold}>
@@ -1788,15 +1788,15 @@ async function loadPlayerPerformanceData(
                         </Text>
 
                         <Text style={s.muted}>
-                          {member.role==='coach'
-                            ?'Coach'
-                            :[
-                                'Player',
-                                member.position,
-                                member.jersey_number
-                                  ?`#${member.jersey_number}`
-                                  :null
-                              ].filter(Boolean).join(' • ')
+                          {member.role === 'coach'
+                            ? 'Coach'
+                            : [
+                              'Player',
+                              member.position,
+                              member.jersey_number
+                                ? `#${member.jersey_number}`
+                                : null
+                            ].filter(Boolean).join(' • ')
                           }
                         </Text>
 
@@ -1815,16 +1815,16 @@ async function loadPlayerPerformanceData(
             </>}
           </>}
 
-          {page==='Roster'&&roster}
+          {page === 'Roster' && roster}
 
-          {page==='Testing'&&<>
+          {page === 'Testing' && <>
             <Text style={s.muted}>
               Testing Day Mode • Enter a demo result
             </Text>
             {logForm}
           </>}
 
-          {page==='Approvals'&&
+          {page === 'Approvals' &&
             <Card title="Pending Approvals">
               <Text style={s.statNumber}>{pending}</Text>
 
@@ -1834,24 +1834,24 @@ async function loadPlayerPerformanceData(
 
               <Btn
                 title="Approve One Demo Result"
-                onPress={()=>setPending(p=>Math.max(0,p-1))}
+                onPress={() => setPending(p => Math.max(0, p - 1))}
               />
             </Card>
           }
 
-          {page==='Team Analytics'&&<>
+          {page === 'Team Analytics' && <>
             {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
               teamId={selectedTeam.id} revision={analyticsRevision} showPositions />
               : <Card title="Team Analytics"><Text style={s.muted}>Create or select a team first.</Text></Card>}
             {teams.length > 1 && <Card title="Select Team">
               <View style={s.pills}>{teams.map(team => <TouchableOpacity key={team.id}
                 onPress={() => handleSelectTeam(team.id)} style={[s.pill, team.id === selectedTeam?.id && s.pillActive]}>
-                <Text style={[s.pillText, team.id === selectedTeam?.id && {color:'white'}]}>{team.name}</Text>
+                <Text style={[s.pillText, team.id === selectedTeam?.id && { color: 'white' }]}>{team.name}</Text>
               </TouchableOpacity>)}</View>
             </Card>}
           </>}
 
-          {page==='Reports'&&
+          {page === 'Reports' &&
             <Card title="Reports">
               <Text style={s.muted}>
                 Report export requires backend integration. Live statistics are available on Dashboard and Team Analytics.
@@ -1859,9 +1859,9 @@ async function loadPlayerPerformanceData(
             </Card>
           }
 
-          {page==='Announcements'&&
+          {page === 'Announcements' &&
             <Card title="Team Announcements">
-              {announcements.map((a,i)=>
+              {announcements.map((a, i) =>
                 <Text key={i} style={s.activity}>{a}</Text>
               )}
 
@@ -1873,9 +1873,9 @@ async function loadPlayerPerformanceData(
 
               <Btn
                 title="Post Demo Announcement"
-                onPress={()=>{
-                  if(announcement.trim()){
-                    setAnnouncements(a=>[
+                onPress={() => {
+                  if (announcement.trim()) {
+                    setAnnouncements(a => [
                       announcement.trim(),
                       ...a
                     ]);
@@ -1886,7 +1886,7 @@ async function loadPlayerPerformanceData(
             </Card>
           }
 
-          {page==='Settings'&&
+          {page === 'Settings' &&
             <Card title="Settings">
               <Text style={s.muted}>
                 Demo settings. Account management will require a connected backend.
@@ -1905,119 +1905,119 @@ async function loadPlayerPerformanceData(
   </SafeAreaView>;
 }
 
-const s=StyleSheet.create({
-  rosterInvitationCard:{backgroundColor:'white',borderWidth:1,borderColor:'#e6e8ed',borderRadius:12,padding:16,gap:10,marginBottom:10},
-  rosterClaimBox:{backgroundColor:'#f8fafc',borderWidth:1,borderColor:'#d5d9e1',borderRadius:9,padding:12,gap:10},
-  invitationSuccessBox:{backgroundColor:'#f0fdf4',borderWidth:1,borderColor:'#bbf7d0',borderRadius:9,padding:12},
-  invitationErrorBox:{backgroundColor:'#fef2f2',borderWidth:1,borderColor:'#fecaca',borderRadius:9,padding:12},
-  app:{flex:1,backgroundColor:'#f4f5f7'},
-  shell:{flex:1},
-  sidebar:{backgroundColor:'#22262b',padding:13,gap:12},
-  logo:{color:'white',fontWeight:'900',fontSize:26,marginVertical:15},
-  navItem:{paddingVertical:13,paddingHorizontal:14,borderRadius:8},
-  navActive:{backgroundColor:'#813044'},
-  navText:{color:'#e3e4e8',fontWeight:'600',fontSize:13},
-  logout:{padding:12},
-  content:{flex:1},
-  contentInner:{padding:20,gap:16,maxWidth:1400,width:'100%',alignSelf:'center'},
-  topbar:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:4},
-  heading:{fontSize:27,fontWeight:'800',color:'#1e232a'},
-  avatar:{backgroundColor:'#823344',color:'white',borderRadius:50,overflow:'hidden',padding:12,fontWeight:'800'},
-  muted:{color:'#6b7280',fontSize:13,marginTop:3},
-  card:{backgroundColor:'white',borderRadius:12,padding:20,borderWidth:1,borderColor:'#e6e8ed',gap:10},
-  cardTitle:{fontSize:18,fontWeight:'800',color:'#20242b',marginBottom:6},
-  hello:{fontSize:15,color:'#323740'},
-  playerName:{fontSize:23,fontWeight:'800',color:'#20242b'},
-  positive:{color:'#2b9d4b',fontSize:12,fontWeight:'700'},
-  statGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},
-  stat:{flexGrow:1,flexBasis:145,backgroundColor:'white',borderRadius:11,padding:17,borderColor:'#e6e8ed',borderWidth:1,gap:8},
-  statNumber:{fontSize:25,fontWeight:'900',color:'#171b21'},
-  statUnit:{fontSize:15,fontWeight:'700'},
-  columns:{gap:12},
-  pills:{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:8},
-  pill:{paddingHorizontal:12,paddingVertical:9,borderRadius:7,backgroundColor:'#f0f1f4'},
-  pillActive:{backgroundColor:MAROON},
-  pillText:{fontSize:12,color:'#363a42',fontWeight:'600'},
-  graph:{height:190,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-around',paddingTop:20,paddingBottom:10,borderBottomWidth:1,borderColor:'#d9dce2'},
-  graphCol:{alignItems:'center',justifyContent:'flex-end',gap:5},
-  graphBar:{width:25,backgroundColor:MAROON,borderTopLeftRadius:5,borderTopRightRadius:5},
-  graphLabel:{fontSize:11,color:'#646b75'},
-  emptyState:{minHeight:130,justifyContent:'center',alignItems:'center',padding:20},
-  goalRow:{marginBottom:13,gap:6},
-  space:{flexDirection:'row',justifyContent:'space-between'},
-  bodyBold:{fontWeight:'700',color:'#252a31',fontSize:13},
-  track:{height:11,backgroundColor:'#edf0f3',borderRadius:9,overflow:'hidden'},
-  fill:{height:'100%',backgroundColor:MAROON,borderRadius:9},
-  activity:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderBottomColor:'#edf0f3',paddingVertical:11,gap:10},
-  accent:{color:MAROON,fontSize:22,fontWeight:'900'},
-  button:{backgroundColor:MAROON,borderRadius:9,padding:14,alignItems:'center',marginTop:7},
-  buttonText:{color:'white',fontSize:15,fontWeight:'800'},
-  smallButton:{backgroundColor:MAROON,borderRadius:8,paddingVertical:9,paddingHorizontal:14},
-  smallButtonText:{color:'white',fontSize:12,fontWeight:'800'},
-  outline:{backgroundColor:'white',borderColor:MAROON,borderWidth:1},
-  fieldLabel:{fontSize:13,color:'#4c525c',marginBottom:5,fontWeight:'600'},
-  input:{borderWidth:1,borderColor:'#d5d9e1',backgroundColor:'white',borderRadius:9,padding:13,fontSize:15,color:'#1c2027'},
-  footnote:{fontSize:12,color:'#818895',marginTop:10},
-  footer:{textAlign:'center',color:'#8c929c',fontSize:12,marginTop:15},
-  coachStats:{flexDirection:'row',flexWrap:'wrap',gap:10},
-  coachStat:{flexGrow:1,flexBasis:145,backgroundColor:'white',padding:20,borderWidth:1,borderColor:'#e7e9ee',borderRadius:10,alignItems:'center',gap:8},
-  tableRow:{flexDirection:'row',borderBottomWidth:1,borderColor:'#eceef2',paddingVertical:12},
-  tableHeader:{backgroundColor:'#f5f6f8'},
-  tableCell:{width:85,fontSize:12,color:'#252a31'},
-  loginRoot:{flex:1,backgroundColor:'#f6f7f9'},
-  loginWrap:{flexGrow:1},
-  loginBrand:{backgroundColor:'#202126',padding:35,justifyContent:'center',minHeight:350},
-  logoBig:{color:'white',fontSize:57,fontWeight:'900',fontStyle:'italic'},
-  tagline:{color:'#d3d5d9',letterSpacing:3,fontWeight:'700',marginTop:14},
-  motto:{color:'white',fontSize:29,fontWeight:'900',fontStyle:'italic',marginTop:80,maxWidth:340},
-  brandFoot:{color:'#d5d5d7',letterSpacing:3,marginTop:65},
-  loginPanel:{padding:35,justifyContent:'center',maxWidth:650,alignSelf:'center'},
-  loginTitle:{fontSize:33,fontWeight:'900',color:'#15171c',marginBottom:10},
-  roleRow:{flexDirection:'row',borderWidth:1,borderColor:'#e2e4e9',borderRadius:12,overflow:'hidden',marginBottom:25},
-  roleButton:{flex:1,alignItems:'center',padding:15},
-  roleSelected:{backgroundColor:MAROON},
-  authSwitch:{color:MAROON,fontSize:14,fontWeight:'700',textAlign:'center',marginTop:18},
+const s = StyleSheet.create({
+  rosterInvitationCard: { backgroundColor: 'white', borderWidth: 1, borderColor: '#e6e8ed', borderRadius: 12, padding: 16, gap: 10, marginBottom: 10 },
+  rosterClaimBox: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#d5d9e1', borderRadius: 9, padding: 12, gap: 10 },
+  invitationSuccessBox: { backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 9, padding: 12 },
+  invitationErrorBox: { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca', borderRadius: 9, padding: 12 },
+  app: { flex: 1, backgroundColor: '#f4f5f7' },
+  shell: { flex: 1 },
+  sidebar: { backgroundColor: '#22262b', padding: 13, gap: 12 },
+  logo: { color: 'white', fontWeight: '900', fontSize: 26, marginVertical: 15 },
+  navItem: { paddingVertical: 13, paddingHorizontal: 14, borderRadius: 8 },
+  navActive: { backgroundColor: '#813044' },
+  navText: { color: '#e3e4e8', fontWeight: '600', fontSize: 13 },
+  logout: { padding: 12 },
+  content: { flex: 1 },
+  contentInner: { padding: 20, gap: 16, maxWidth: 1400, width: '100%', alignSelf: 'center' },
+  topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  heading: { fontSize: 27, fontWeight: '800', color: '#1e232a' },
+  avatar: { backgroundColor: '#823344', color: 'white', borderRadius: 50, overflow: 'hidden', padding: 12, fontWeight: '800' },
+  muted: { color: '#6b7280', fontSize: 13, marginTop: 3 },
+  card: { backgroundColor: 'white', borderRadius: 12, padding: 20, borderWidth: 1, borderColor: '#e6e8ed', gap: 10 },
+  cardTitle: { fontSize: 18, fontWeight: '800', color: '#20242b', marginBottom: 6 },
+  hello: { fontSize: 15, color: '#323740' },
+  playerName: { fontSize: 23, fontWeight: '800', color: '#20242b' },
+  positive: { color: '#2b9d4b', fontSize: 12, fontWeight: '700' },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  stat: { flexGrow: 1, flexBasis: 145, backgroundColor: 'white', borderRadius: 11, padding: 17, borderColor: '#e6e8ed', borderWidth: 1, gap: 8 },
+  statNumber: { fontSize: 25, fontWeight: '900', color: '#171b21' },
+  statUnit: { fontSize: 15, fontWeight: '700' },
+  columns: { gap: 12 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
+  pill: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7, backgroundColor: '#f0f1f4' },
+  pillActive: { backgroundColor: MAROON },
+  pillText: { fontSize: 12, color: '#363a42', fontWeight: '600' },
+  graph: { height: 190, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingTop: 20, paddingBottom: 10, borderBottomWidth: 1, borderColor: '#d9dce2' },
+  graphCol: { alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
+  graphBar: { width: 25, backgroundColor: MAROON, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
+  graphLabel: { fontSize: 11, color: '#646b75' },
+  emptyState: { minHeight: 130, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  goalRow: { marginBottom: 13, gap: 6 },
+  space: { flexDirection: 'row', justifyContent: 'space-between' },
+  bodyBold: { fontWeight: '700', color: '#252a31', fontSize: 13 },
+  track: { height: 11, backgroundColor: '#edf0f3', borderRadius: 9, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: MAROON, borderRadius: 9 },
+  activity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#edf0f3', paddingVertical: 11, gap: 10 },
+  accent: { color: MAROON, fontSize: 22, fontWeight: '900' },
+  button: { backgroundColor: MAROON, borderRadius: 9, padding: 14, alignItems: 'center', marginTop: 7 },
+  buttonText: { color: 'white', fontSize: 15, fontWeight: '800' },
+  smallButton: { backgroundColor: MAROON, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 14 },
+  smallButtonText: { color: 'white', fontSize: 12, fontWeight: '800' },
+  outline: { backgroundColor: 'white', borderColor: MAROON, borderWidth: 1 },
+  fieldLabel: { fontSize: 13, color: '#4c525c', marginBottom: 5, fontWeight: '600' },
+  input: { borderWidth: 1, borderColor: '#d5d9e1', backgroundColor: 'white', borderRadius: 9, padding: 13, fontSize: 15, color: '#1c2027' },
+  footnote: { fontSize: 12, color: '#818895', marginTop: 10 },
+  footer: { textAlign: 'center', color: '#8c929c', fontSize: 12, marginTop: 15 },
+  coachStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  coachStat: { flexGrow: 1, flexBasis: 145, backgroundColor: 'white', padding: 20, borderWidth: 1, borderColor: '#e7e9ee', borderRadius: 10, alignItems: 'center', gap: 8 },
+  tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#eceef2', paddingVertical: 12 },
+  tableHeader: { backgroundColor: '#f5f6f8' },
+  tableCell: { width: 85, fontSize: 12, color: '#252a31' },
+  loginRoot: { flex: 1, backgroundColor: '#f6f7f9' },
+  loginWrap: { flexGrow: 1 },
+  loginBrand: { backgroundColor: '#202126', padding: 35, justifyContent: 'center', minHeight: 350 },
+  logoBig: { color: 'white', fontSize: 57, fontWeight: '900', fontStyle: 'italic' },
+  tagline: { color: '#d3d5d9', letterSpacing: 3, fontWeight: '700', marginTop: 14 },
+  motto: { color: 'white', fontSize: 29, fontWeight: '900', fontStyle: 'italic', marginTop: 80, maxWidth: 340 },
+  brandFoot: { color: '#d5d5d7', letterSpacing: 3, marginTop: 65 },
+  loginPanel: { padding: 35, justifyContent: 'center', maxWidth: 650, alignSelf: 'center' },
+  loginTitle: { fontSize: 33, fontWeight: '900', color: '#15171c', marginBottom: 10 },
+  roleRow: { flexDirection: 'row', borderWidth: 1, borderColor: '#e2e4e9', borderRadius: 12, overflow: 'hidden', marginBottom: 25 },
+  roleButton: { flex: 1, alignItems: 'center', padding: 15 },
+  roleSelected: { backgroundColor: MAROON },
+  authSwitch: { color: MAROON, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 18 },
 
-  welcomeScreen:{
-  flex:1,
-  backgroundColor:'#202126'
-},
+  welcomeScreen: {
+    flex: 1,
+    backgroundColor: '#202126'
+  },
 
-welcomePress:{
-  flex:1,
-  justifyContent:'center',
-  alignItems:'center'
-},
+  welcomePress: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
 
-welcomeCenter:{
-  alignItems:'center'
-},
+  welcomeCenter: {
+    alignItems: 'center'
+  },
 
-welcomeLogo:{
-  color:'white',
-  fontSize:70,
-  fontWeight:'900',
-  fontStyle:'italic'
-},
+  welcomeLogo: {
+    color: 'white',
+    fontSize: 70,
+    fontWeight: '900',
+    fontStyle: 'italic'
+  },
 
-welcomeRep:{
-  color:'#e24d70'
-},
+  welcomeRep: {
+    color: '#e24d70'
+  },
 
-welcomeTagline:{
-  color:'#d3d5d9',
-  letterSpacing:4,
-  fontWeight:'700',
-  marginTop:18,
-  fontSize:13
-},
+  welcomeTagline: {
+    color: '#d3d5d9',
+    letterSpacing: 4,
+    fontWeight: '700',
+    marginTop: 18,
+    fontSize: 13
+  },
 
-welcomeTap:{
-  position:'absolute',
-  bottom:45,
-  color:'#8f949c',
-  fontSize:11,
-  fontWeight:'700',
-  letterSpacing:2
-},
+  welcomeTap: {
+    position: 'absolute',
+    bottom: 45,
+    color: '#8f949c',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 2
+  },
 });

@@ -50,6 +50,7 @@ function validateProfile(body) {
   const height = body.height ?? null;
   const classYear = optionalText(body.classYear, "Class year");
 
+  // Check optional numeric fields before sending them to PostgreSQL.
   if (jerseyNumber !== null && (!Number.isInteger(jerseyNumber) || jerseyNumber < 0 || jerseyNumber > 99)) {
     throw httpError(400, "Jersey number must be a whole number from 0 to 99");
   }
@@ -64,6 +65,7 @@ function validateProfile(body) {
 
 async function saveProfile(userId, body) {
   const profile = validateProfile(body);
+  // Save only after all fields have passed validation.
   const row = await profileRepo.saveProfile(userId, profile);
   return formatProfile(row);
 }

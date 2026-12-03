@@ -120,13 +120,17 @@ function HistoryChart({ results, unit }: { results: AthleteHistory[]; unit: stri
         </React.Fragment>)}
         {points.slice(1).map((p, i) => {
           const q = points[i], dx = p.x - q.x, dy = p.y - q.y, length = Math.hypot(dx, dy);
-          return <View key={`line-${items[i + 1].id}`} style={{ position: 'absolute', width: length, height: 2,
+          return <View key={`line-${items[i + 1].id}`} style={{
+            position: 'absolute', width: length, height: 2,
             backgroundColor: '#961b3b', left: (p.x + q.x - length) / 2, top: (p.y + q.y) / 2 - 1,
-            transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
+            transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }]
+          }} />;
         })}
         {points.map((p, i) => <React.Fragment key={items[i].id}>
-          <View style={{ position: 'absolute', left: p.x - 4, top: p.y - 4, width: 8, height: 8, borderRadius: 4,
-            backgroundColor: items[i].status === 'approved' ? MAROON : '#b45309' }} />
+          <View style={{
+            position: 'absolute', left: p.x - 4, top: p.y - 4, width: 8, height: 8, borderRadius: 4,
+            backgroundColor: items[i].status === 'approved' ? MAROON : '#b45309'
+          }} />
           <Text style={{ position: 'absolute', left: p.x - 28, width: 56, top: 158, textAlign: 'center', fontSize: 10, color: '#6b7280' }}>{date(items[i].recordedAt)}</Text>
         </React.Fragment>)}
       </View>

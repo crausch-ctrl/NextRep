@@ -1,4 +1,4 @@
-const { db } = require("../database");
+onst { db } = require("../database");
 
 
 // Find one metric by its name
@@ -91,6 +91,7 @@ async function findResultsForPlayer(playerId) {
 
 
 // Get the current goals for one player
+// DISTINCT ON keeps the newest goal for each metric.
 async function findGoalsForPlayer(playerId) {
   const result = await db.query(
     `
@@ -184,6 +185,7 @@ async function createGoal(
 
 
 // Update goal
+// Update the existing goal rather than creating another row.
 async function updateGoal(
   goalId,
   targetValue

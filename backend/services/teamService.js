@@ -10,6 +10,7 @@ function httpError(status, message) {
 }
 
 // Generate a private code; only its hash is stored.
+// Give the coach the random code, but store only its hash.
 function generateClaimToken() {
   const token = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
@@ -92,6 +93,7 @@ async function inviteToTeam(coachId, teamId, email, rosterEntryId = null) {
     }
   }
 
+  // New invitations expire after seven days.
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   let claimToken = null;
   let claimTokenHash = null;

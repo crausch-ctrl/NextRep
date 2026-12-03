@@ -1,5 +1,6 @@
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 
+// Read the response and pass API errors back to the screen.
 async function readJson(response: Response) {
   const data = await response.json();
   if (!response.ok) {
@@ -55,6 +56,7 @@ export type InvitationAcceptance = {
   accountLinked: boolean;
 };
 
+// Account requests
 export async function login(email: string, password: string) {
   const response = await fetch(`${API_URL}/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -97,6 +99,7 @@ export async function saveMyProfile(token: string, profile: ProfileInput): Promi
   return data.profile;
 }
 
+// Team and invitation requests
 export async function createTeam(token: string, name: string, sport: string) {
   const response = await fetch(`${API_URL}/teams`, {
     method: 'POST',
@@ -153,6 +156,7 @@ export async function getTeamMembers(token: string, teamId: number) {
   return data.members;
 }
 
+// Performance and goal requests
 export async function getMyPerformanceResults(token: string) {
   const response = await fetch(`${API_URL}/performance-results/mine`, {
     method: 'GET', headers: { Authorization: `Bearer ${token}` }

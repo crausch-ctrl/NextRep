@@ -44,6 +44,7 @@ const VALID_VALUE = `p.value > 0 AND p.value < 'Infinity'::numeric`;
 
 async function getDashboard(coachId, teamId) {
   return withCoachTeam(coachId, teamId, async (client, team) => {
+    // Count roster entries, connected players, and completed metric slots.
     const stats = await client.query(`
       WITH players AS (${TEAM_PLAYERS}),
       coverage AS (
@@ -111,6 +112,7 @@ async function getDashboard(coachId, teamId) {
          OR (better_direction = 'lower' AND value < previous_min)
       ORDER BY recorded_at DESC NULLS LAST, id DESC LIMIT 5
     `, [teamId]);
+    // Group each player's latest approved results by roster position.
     const positions = await client.query(`
       WITH players AS (${TEAM_PLAYERS}), latest AS (
         SELECT DISTINCT ON (p.player_id, p.metric_id) p.player_id, p.metric_id, p.value, a.position
@@ -148,6 +150,7 @@ async function getAthlete(coachId, teamId, rosterEntryId) {
     if (!athlete) throw httpError(404, 'Athlete not found on this team');
     if (!athlete.available) throw httpError(409, 'Athlete needs an active linked player account and team membership');
     const playerId = athlete.user_id;
+    // For each metric, retrieve the latest results, approved best, and goal.
     const metrics = await client.query(`
       SELECT m.id, m.name AS metric, m.unit, m.better_direction,
              logged.value AS latest_value, logged.status AS latest_status,
