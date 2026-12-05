@@ -101,80 +101,91 @@ function duplicateKey(player) {
 }
 
 
-// Import multiple players
+// locks the team so 2 imports cant happen at once
+async function lockTeam(client, teamId) {
+  await client.query("SELECT id FROM teams WHERE id = $1 FOR UPDATE", [teamId]);
+}
 
+// gets players that are already on the roster
+async function getExistingPlayers(client, teamId) {
+  const res = await client.query(
+    "SELECT first_name, last_name, jersey_number FROM roster_entries WHERE team_id = $1",
+    [teamId]
+  );
+  return res.rows;
+}
+
+// puts all the keys in a set so checking for duplicates is easier
+function makeSeenSet(players) {
+  const seen = new Set();
+  for (let i = 0; i < players.length; i++) {
+    let key = duplicateKey(players[i]);
+    seen.add(key);
+  }
+  return seen;
+}
+
+// makes the name text for players we skipped
+function getSkippedName(player) {
+  let num = player.jersey_number;
+  if (num === null || num === undefined) {
+    num = "—"; // no number given
+  }
+  return player.first_name + " " + player.last_name + " (#" + num + ")";
+}
+
+// goes through the list, saves new players, skips the ones we already have
+async function savePlayers(client, teamId, players, seen) {
+  const imported = [];
+  const skippedNames = [];
+
+  for (let i = 0; i < players.length; i++) {
+    const player = players[i];
+    const key = duplicateKey(player);
+
+    // console.log("checking", key);
+
+    if (seen.has(key)) {
+      // already there so skip
+      skippedNames.push(getSkippedName(player));
+      continue;
+    }
+
+    const saved = await createRosterEntry(teamId, player, client);
+    imported.push(saved);
+    seen.add(key); // so duplicates inside the import list get caught too
+  }
+
+  return { imported: imported, skippedNames: skippedNames };
+}
+
+// main function that does the whole import
 async function importRoster(teamId, players) {
   const client = await db.connect();
 
   try {
     await client.query("BEGIN");
 
-    // Lock the team row to serialize imports for the same team.
-    await client.query(
-      `
-            SELECT id
-            FROM teams
-            WHERE id = $1
-            FOR UPDATE
-            `,
-      [teamId]
-    );
+    await lockTeam(client, teamId);
 
-    const { rows } = await client.query(
-      `
-            SELECT
-                first_name,
-                last_name,
-                jersey_number
-            FROM roster_entries
-            WHERE team_id = $1
-            `,
-      [teamId]
-    );
+    const existing = await getExistingPlayers(client, teamId);
+    const seen = makeSeenSet(existing);
 
-    // Compare against existing entries and entries saved during this import.
-    const seen = new Set(
-      rows.map(duplicateKey)
-    );
-
-    const imported = [];
-    const skipped = [];
-
-    for (const player of players) {
-      const key = duplicateKey(player);
-
-      if (seen.has(key)) {
-        skipped.push(
-          `${player.first_name} ${player.last_name} (#${player.jersey_number ?? "—"})`
-        );
-
-        continue;
-      }
-
-      const savedPlayer =
-        await createRosterEntry(
-          teamId,
-          player,
-          client
-        );
-
-      imported.push(savedPlayer);
-      seen.add(key);
-    }
+    const result = await savePlayers(client, teamId, players, seen);
 
     await client.query("COMMIT");
 
     return {
-      imported: imported.length,
-      skipped: skipped.length,
-      skippedNames: skipped
+      imported: result.imported.length,
+      skipped: result.skippedNames.length,
+      skippedNames: result.skippedNames,
     };
-
   } catch (error) {
+    // something broke so undo everything
     await client.query("ROLLBACK");
     throw error;
-
   } finally {
+    // give the connection back no matter what
     client.release();
   }
 }
