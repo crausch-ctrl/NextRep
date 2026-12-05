@@ -1,6 +1,18 @@
 const teamService =
   require("../services/teamService");
 
+function handleError(err, res) {
+  if (!err.status) {
+    console.error(err);
+  }
+
+  res.status(err.status || 500).json({
+    error: err.status
+      ? err.message
+      : "Server error"
+  });
+}
+
 async function createTeam(req, res) {
   try {
     const { name, sport } = req.body;
@@ -18,18 +30,7 @@ async function createTeam(req, res) {
     });
 
   } catch (err) {
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-    });
+    handleError(err, res);
   }
 }
 
@@ -45,18 +46,7 @@ async function getMyTeams(req, res) {
     });
 
   } catch (err) {
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-    });
+    handleError(err, res);
   }
 }
 
@@ -136,22 +126,7 @@ async function inviteToTeam(req, res) {
     });
 
   } catch (err) {
-
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-
-    });
-
+    handleError(err, res);
   }
 }
 async function getMyInvitations(req, res) {
@@ -166,18 +141,7 @@ async function getMyInvitations(req, res) {
     });
 
   } catch (err) {
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-    });
+    handleError(err, res);
   }
 }
 
@@ -254,22 +218,7 @@ async function acceptInvitation(req, res) {
     });
 
   } catch (err) {
-
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-
-    });
-
+    handleError(err, res);
   }
 }
 
@@ -295,18 +244,7 @@ async function getTeamMembers(req, res) {
     });
 
   } catch (err) {
-    if (!err.status) {
-      console.error(err);
-    }
-
-    res.status(
-      err.status || 500
-    ).json({
-      error:
-        err.status
-          ? err.message
-          : "Server error"
-    });
+    handleError(err, res);
   }
 }
 
