@@ -43,11 +43,15 @@ type Result = {
 type ProfileDraft = Record<keyof ProfileInput, string>;
 
 function profileToDraft(profile: PlayerProfile | null): ProfileDraft {
+  function convertToString(value: number | null | undefined): string {
+    return value == null ? '' : String(value);
+  }
+
   return {
-    jerseyNumber: profile?.jerseyNumber == null ? '' : String(profile.jerseyNumber),
+    jerseyNumber: convertToString(profile?.jerseyNumber),
     position: profile?.position ?? '',
-    weight: profile?.weight == null ? '' : String(profile.weight),
-    height: profile?.height == null ? '' : String(profile.height),
+    weight: convertToString(profile?.weight),
+    height: convertToString(profile?.height),
     classYear: profile?.classYear ?? ''
   };
 }
