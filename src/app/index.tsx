@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   login,
@@ -22,6 +22,13 @@ import type { TeamInvitation, PlayerProfile, ProfileInput } from '../services/ap
 import CoachRoster from '../components/CoachRoster';
 import { CoachDashboard } from '../components/CoachAnalytics';
 
+function showAlert(title: string, message?: string) {
+  if (Platform.OS === 'web') {
+    window.alert(message ? `${title}\n\n${message}` : title);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 type Role = 'Player' | 'Coach';
 type Metric =
   | 'Squat'
@@ -370,7 +377,7 @@ export default function NextRep() {
   }
   async function handleCreateTeam() {
     if (!teamName.trim()) {
-      Alert.alert(
+      showAlert(
         'Missing Team Name',
         'Enter a name for your team.'
       );
@@ -398,7 +405,7 @@ export default function NextRep() {
 
       setTeamName('');
 
-      Alert.alert(
+      showAlert(
         'Team Created',
         `${createdTeam.name} was created successfully.`
       );
@@ -409,7 +416,7 @@ export default function NextRep() {
           ? error.message
           : 'Could not create team';
 
-      Alert.alert('Team Error', message);
+      showAlert('Team Error', message);
 
     } finally {
       setTeamLoading(false);
@@ -434,7 +441,7 @@ export default function NextRep() {
           ? error.message
           : 'Could not load team members';
 
-      Alert.alert('Team Error', message);
+      showAlert('Team Error', message);
 
     } finally {
       setTeamLoading(false);
@@ -443,7 +450,7 @@ export default function NextRep() {
 
   async function handleInvitePlayer() {
     if (!selectedTeamId) {
-      Alert.alert(
+      showAlert(
         'No Team Selected',
         'Create or select a team before inviting a player.'
       );
@@ -451,7 +458,7 @@ export default function NextRep() {
     }
 
     if (!inviteEmail.trim()) {
-      Alert.alert(
+      showAlert(
         'Missing Email',
         'Enter the player email you want to invite.'
       );
@@ -469,7 +476,7 @@ export default function NextRep() {
 
       setInviteEmail('');
 
-      Alert.alert(
+      showAlert(
         'Invitation Created',
         `Invitation created for ${invitation.email}.`
       );
@@ -480,7 +487,7 @@ export default function NextRep() {
           ? error.message
           : 'Could not send invitation';
 
-      Alert.alert('Invitation Error', message);
+      showAlert('Invitation Error', message);
 
     } finally {
       setTeamLoading(false);
@@ -633,7 +640,7 @@ export default function NextRep() {
 
   async function handleLogin() {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Missing information', 'Enter your email and password.');
+      showAlert('Missing information', 'Enter your email and password.');
       return;
     }
 
@@ -679,7 +686,7 @@ export default function NextRep() {
 
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Login failed';
-      Alert.alert('Login failed', message);
+      showAlert('Login failed', message);
     } finally {
       setLoginLoading(false);
     }
@@ -694,7 +701,7 @@ export default function NextRep() {
       !password.trim() ||
       !confirmPassword.trim()
     ) {
-      Alert.alert(
+      showAlert(
         'Missing information',
         'Please complete all registration fields.'
       );
@@ -702,7 +709,7 @@ export default function NextRep() {
     }
 
     if (password.length < 8) {
-      Alert.alert(
+      showAlert(
         'Password too short',
         'Password must be at least 8 characters.'
       );
@@ -710,7 +717,7 @@ export default function NextRep() {
     }
 
     if (password !== confirmPassword) {
-      Alert.alert(
+      showAlert(
         'Passwords do not match',
         'Make sure both passwords are the same.'
       );
@@ -728,7 +735,7 @@ export default function NextRep() {
         role.toLowerCase() as 'player' | 'coach'
       );
 
-      Alert.alert(
+      showAlert(
         'Account created',
         'Your NextRep account was created. You can now log in.'
       );
@@ -745,7 +752,7 @@ export default function NextRep() {
           ? error.message
           : 'Registration failed';
 
-      Alert.alert('Registration failed', message);
+      showAlert('Registration failed', message);
 
     } finally {
       setRegisterLoading(false);
@@ -867,7 +874,7 @@ export default function NextRep() {
       !Number.isFinite(n) ||
       n <= 0
     ) {
-      Alert.alert(
+      showAlert(
         'Invalid result',
         'Enter a positive number.'
       );
@@ -876,7 +883,7 @@ export default function NextRep() {
     }
 
     if (role !== 'Player') {
-      Alert.alert(
+      showAlert(
         'Player Logging Only',
         'Coach testing entry will be connected separately.'
       );
@@ -906,7 +913,7 @@ export default function NextRep() {
       setValue('');
       setPage('Home');
 
-      Alert.alert(
+      showAlert(
         'Result Saved',
         `${metric} was saved to your account.`
       );
@@ -917,7 +924,7 @@ export default function NextRep() {
           ? error.message
           : 'Could not save result';
 
-      Alert.alert(
+      showAlert(
         'Save Error',
         message
       );
@@ -932,7 +939,7 @@ export default function NextRep() {
       !Number.isFinite(n) ||
       n <= 0
     ) {
-      Alert.alert(
+      showAlert(
         'Invalid goal',
         'Enter a positive number.'
       );
@@ -956,7 +963,7 @@ export default function NextRep() {
 
       setGoalValue('');
 
-      Alert.alert(
+      showAlert(
         'Goal Saved',
         `${saved.metric} goal saved.`
       );
@@ -967,7 +974,7 @@ export default function NextRep() {
           ? error.message
           : 'Could not save goal';
 
-      Alert.alert(
+      showAlert(
         'Goal Error',
         message
       );
