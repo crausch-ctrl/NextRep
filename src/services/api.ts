@@ -158,7 +158,7 @@ export async function getTeamMembers(token: string, teamId: number) {
 
 // Performance and goal requests
 export async function getMyPerformanceResults(token: string) {
-  const response = await fetch(`${API_URL}/performance-results/mine`, {
+  const response = await fetch(`${API_URL}/performance-results/mine?_=${Date.now()}`, {
     method: 'GET', headers: { Authorization: `Bearer ${token}` }
   });
   const data = await readJson(response);

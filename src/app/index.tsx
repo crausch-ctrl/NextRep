@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -30,6 +30,32 @@ function showAlert(title: string, message?: string) {
     Alert.alert(title, message);
   }
 }
+function getApprovalLabel(status: string) {
+  switch (status) {
+    case 'approved':
+      return '✓ Coach approved';
+    case 'pending':
+      return '◷ Pending approval';
+    case 'rejected':
+      return '✕ Rejected by coach';
+    default:
+      return 'Status unavailable';
+  }
+}
+
+function getApprovalColor(status: string) {
+  switch (status) {
+    case 'approved':
+      return '#267344';
+    case 'pending':
+      return '#B45309';
+    case 'rejected':
+      return '#B91C1C';
+    default:
+      return '#68707C';
+  }
+}
+
 type Role = 'Player' | 'Coach';
 type Metric =
   | 'Squat'
@@ -238,6 +264,9 @@ export default function NextRep() {
 
   const [page, setPage] = useState('Home');
   const [results, setResults] = useState<Result[]>([]);
+  const [syncError, setSyncError] = useState('');
+  const savingResult = useRef(false);
+  const resultsRevision = useRef(0);
   const [metric, setMetric] = useState<Metric>('Squat');
   const [value, setValue] = useState('');
   const [goalMetric, setGoalMetric] = useState<Metric>('Squat');
@@ -269,19 +298,114 @@ export default function NextRep() {
   ]);
   const [announcement, setAnnouncement] = useState('');
 
+  // Automatically refresh player approval statuses.
+  useEffect(() => {
+    if (!logged || !token || role !== 'Player') {
+      setSyncError('');
+      return;
+    }
+
+    let active = true;
+    let requestRunning = false;
+    const session = invitationSession.current;
+
+    async function syncPerformanceResults() {
+      if (
+        !active ||
+        requestRunning ||
+        savingResult.current ||
+        session !== invitationSession.current
+      ) {
+        return;
+      }
+
+      requestRunning = true;
+      const revision = resultsRevision.current;
+
+      try {
+        const savedResults =
+          await getMyPerformanceResults(token);
+
+        if (
+          !active ||
+          savingResult.current ||
+          revision !== resultsRevision.current ||
+          session !== invitationSession.current
+        ) {
+          return;
+        }
+
+        const updatedResults: Result[] =
+          savedResults.map((r: any) => ({
+            id: r.id,
+            metric: r.metric as Metric,
+            value: Number(r.value),
+            status: r.status,
+            recordedAt: r.recordedAt
+          }));
+
+        setResults(updatedResults);
+        setSyncError('');
+
+      } catch (error) {
+        if (
+          active &&
+          session === invitationSession.current
+        ) {
+          setSyncError(
+            'Could not refresh results. Retrying automatically.'
+          );
+        }
+      } finally {
+        requestRunning = false;
+      }
+    }
+
+    void syncPerformanceResults();
+
+    const interval = setInterval(() => {
+      void syncPerformanceResults();
+    }, 5000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+
+  }, [logged, token, role]);
+
+  // Rejected results do not count toward progress.
+  const validResults = useMemo(() =>
+    results.filter(r =>
+      r.status === 'approved' ||
+      r.status === 'pending'
+    ),
+    [results]
+  );
+
   const latest = useMemo(() =>
     Object.fromEntries(
       metrics.map(m => [
         m,
-        results.filter(r => r.metric === m).slice(-1)[0]?.value
+        validResults
+          .filter(r => r.metric === m)
+          .slice(-1)[0]?.value
       ])
     ) as Partial<Record<Metric, number>>,
-    [results]
+    [validResults]
   );
 
-  const history = results.filter(r => r.metric === metric);
-  const min = history.length ? Math.min(...history.map(r => r.value)) : 0;
-  const max = history.length ? Math.max(...history.map(r => r.value)) : 0;
+  const history = validResults.filter(
+    r => r.metric === metric
+  );
+
+  const min = history.length
+    ? Math.min(...history.map(r => r.value))
+    : 0;
+
+  const max = history.length
+    ? Math.max(...history.map(r => r.value))
+    : 0;
 
   async function loadTeamData(
     authToken: string,
@@ -759,6 +883,9 @@ export default function NextRep() {
     }
   }
   function handleLogout() {
+    savingResult.current = false;
+    resultsRevision.current += 1;
+    setSyncError('');
     invitationSession.current += 1;
     invitationRequestBusy.current = false;
     setTeamLoading(false);
@@ -867,6 +994,7 @@ export default function NextRep() {
   }
 
   async function saveResult() {
+
     const n = Number(value);
 
     if (
@@ -878,56 +1006,76 @@ export default function NextRep() {
         'Invalid result',
         'Enter a positive number.'
       );
-
       return;
     }
 
-    if (role !== 'Player') {
+    if (role !== 'Player' || !token) {
       showAlert(
         'Player Logging Only',
-        'Coach testing entry will be connected separately.'
+        'Only players can submit performance results.'
       );
-
       return;
     }
 
+    if (savingResult.current) return;
+
+    savingResult.current = true;
+    resultsRevision.current += 1;
+
+    const session = invitationSession.current;
+
     try {
-      const saved =
-        await logPerformanceResult(
-          token,
-          metric,
-          n
-        );
+
+      const saved = await logPerformanceResult(
+        token,
+        metric,
+        n
+      );
+
+      if (session !== invitationSession.current) {
+        return;
+      }
+
+      const newResult: Result = {
+        id: saved.id,
+        metric: saved.metric as Metric,
+        value: Number(saved.value),
+        status: saved.status,
+        recordedAt: saved.recordedAt
+      };
 
       setResults(current => [
-        ...current,
-        {
-          id: saved.id,
-          metric: saved.metric as Metric,
-          value: Number(saved.value),
-          status: saved.status,
-          recordedAt: saved.recordedAt
-        }
+        ...current.filter(r => r.id !== newResult.id),
+        newResult
       ]);
 
       setValue('');
       setPage('Home');
 
       showAlert(
-        'Result Saved',
-        `${metric} was saved to your account.`
+        'Result Submitted',
+        `${metric}: ${n} ${units[metric]}\n\n` +
+        getApprovalLabel(saved.status)
       );
 
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Could not save result';
 
-      showAlert(
-        'Save Error',
-        message
-      );
+      if (session === invitationSession.current) {
+        showAlert(
+          'Save Error',
+          error instanceof Error
+            ? error.message
+            : 'Could not save result.'
+        );
+      }
+
+    } finally {
+
+      if (session === invitationSession.current) {
+        resultsRevision.current += 1;
+        savingResult.current = false;
+      }
+
     }
   }
 
@@ -991,37 +1139,99 @@ export default function NextRep() {
   const statCards =
     <View style={s.statGrid}>
       {metrics.map(m => {
-        const current = latest[m];
 
-        return <View key={m} style={s.stat}>
-          <Text style={s.muted}>{m}</Text>
+        const latestSubmission = results
+          .filter(r => r.metric === m)
+          .slice(-1)[0];
 
-          <Text style={s.statNumber}>
-            {current === undefined
-              ? '—'
-              : current
-            }
+        const latestValid = validResults
+          .filter(r => r.metric === m)
+          .slice(-1)[0];
 
-            {current !== undefined &&
-              <Text style={s.statUnit}>
-                {' '}{units[m]}
+        const current = latestValid?.value;
+
+        return (
+          <View key={m} style={s.stat}>
+
+            <Text style={s.muted}>{m}</Text>
+
+            <Text style={s.statNumber}>
+              {current === undefined ? '—' : current}
+
+              {current !== undefined && (
+                <Text style={s.statUnit}>
+                  {' '}{units[m]}
+                </Text>
+              )}
+            </Text>
+
+            {latestValid ? (
+              <Text style={{
+                color: getApprovalColor(latestValid.status),
+                fontSize: 12,
+                fontWeight: '700'
+              }}>
+                {getApprovalLabel(latestValid.status)}
               </Text>
-            }
-          </Text>
+            ) : (
+              <Text style={s.muted}>
+                No valid result yet
+              </Text>
+            )}
 
-          <Text
-            style={
-              current === undefined
-                ? s.muted
-                : s.positive
-            }
-          >
-            {current === undefined
-              ? 'No result logged yet'
-              : '● Latest result'
-            }
-          </Text>
-        </View>;
+            {latestSubmission?.status === 'rejected' && (
+              <View style={{
+                backgroundColor: '#FEE2E2',
+                padding: 10,
+                borderRadius: 8,
+                marginTop: 8,
+                gap: 5
+              }}>
+
+                <Text style={{
+                  color: '#B91C1C',
+                  fontSize: 12,
+                  fontWeight: '700'
+                }}>
+                  Latest submission rejected
+                </Text>
+
+                <Text style={{
+                  color: '#B91C1C',
+                  fontSize: 12
+                }}>
+                  {latestSubmission.value} {units[m]}
+                </Text>
+
+                <Text style={{
+                  color: '#B91C1C',
+                  fontSize: 11
+                }}>
+                  This result does not count toward progress.
+                </Text>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setMetric(m);
+                    setValue('');
+                    setPage('Log Numbers');
+                  }}
+                >
+                  <Text style={{
+                    color: '#862632',
+                    fontWeight: '700',
+                    fontSize: 12,
+                    marginTop: 5
+                  }}>
+                    Resubmit Result
+                  </Text>
+                </TouchableOpacity>
+
+              </View>
+            )}
+
+          </View>
+        );
       })}
     </View>;
 
@@ -1067,6 +1277,7 @@ export default function NextRep() {
                   style={[
                     s.graphBar,
                     {
+                      backgroundColor: getApprovalColor(r.status),
                       height: Math.max(
                         8,
                         24 +
@@ -1085,6 +1296,31 @@ export default function NextRep() {
 
             <Text style={s.muted}>
               {metric} history • {units[metric]}
+            </Text>
+
+            <View style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginTop: 8
+            }}>
+              <Text style={{
+                color: '#267344',
+                fontSize: 12
+              }}>
+                ● Approved
+              </Text>
+
+              <Text style={{
+                color: '#B45309',
+                fontSize: 12
+              }}>
+                ● Pending
+              </Text>
+            </View>
+
+            <Text style={s.muted}>
+              Rejected results are excluded from this graph.
             </Text>
           </>
       }
@@ -1158,31 +1394,84 @@ export default function NextRep() {
 
   const activity =
     <Card title="Recent Activity">
-      {results.length === 0
-        ? <Text style={s.muted}>
-            No results logged yet.
-          </Text>
-        : results
-          .slice(-5)
-          .reverse()
-          .map(r =>
-            <View key={r.id} style={s.activity}>
-              <Text style={s.accent}>↑</Text>
 
-              <View>
-                <Text style={s.bodyBold}>
-                  {r.metric}: {r.value} {units[r.metric]}
-                </Text>
+      {results.length === 0 ? (
+        <Text style={s.muted}>
+          No results logged yet.
+        </Text>
+      ) : (
+        results.slice(-5).reverse().map(r => (
 
-                <Text style={s.muted}>
-                  {new Date(
-                    r.recordedAt
-                  ).toLocaleDateString()}
-                </Text>
-              </View>
+          <View key={r.id} style={s.activity}>
+
+            <Text style={{
+              color: getApprovalColor(r.status),
+              fontWeight: '700',
+              fontSize: 18
+            }}>
+              {r.status === 'approved'
+                ? '✓'
+                : r.status === 'rejected'
+                  ? '✕'
+                  : '◷'}
+            </Text>
+
+            <View style={{ flex: 1, gap: 5 }}>
+
+              <Text style={s.bodyBold}>
+                {r.metric}: {r.value} {units[r.metric]}
+              </Text>
+
+              <Text style={s.muted}>
+                {new Date(r.recordedAt).toLocaleDateString()}
+              </Text>
+
+              <Text style={{
+                color: getApprovalColor(r.status),
+                fontSize: 12,
+                fontWeight: '700'
+              }}>
+                {getApprovalLabel(r.status)}
+              </Text>
+
+              {r.status === 'rejected' && (
+
+                <View style={{
+                  backgroundColor: '#FEE2E2',
+                  borderRadius: 8,
+                  padding: 10,
+                  gap: 8
+                }}>
+
+                  <Text style={{
+                    color: '#B91C1C',
+                    fontSize: 12
+                  }}>
+                    Your coach rejected this result.
+                    It does not count toward your progress.
+                  </Text>
+
+                  <Btn
+                    title="Resubmit Result"
+                    outline
+                    onPress={() => {
+                      setMetric(r.metric);
+                      setValue('');
+                      setPage('Log Numbers');
+                    }}
+                  />
+
+                </View>
+
+              )}
+
             </View>
-          )
-      }
+
+          </View>
+
+        ))
+      )}
+
     </Card>;
 
   const logForm =
@@ -1211,7 +1500,7 @@ export default function NextRep() {
       <Btn title="Save Result" onPress={saveResult} />
 
       <Text style={s.footnote}>
-        Results are saved to your NextRep account.
+        Results are submitted to your coach for approval.
       </Text>
     </Card>;
 
@@ -1455,6 +1744,36 @@ export default function NextRep() {
             </Card>
 
             {statCards}
+
+            <View style={{
+              backgroundColor: syncError
+                ? '#FEF3C7'
+                : '#E5F4E9',
+              padding: 12,
+              borderRadius: 8,
+              marginVertical: 6
+            }}>
+              <Text style={{
+                color: syncError
+                  ? '#B45309'
+                  : '#267344',
+                fontSize: 12,
+                fontWeight: '700'
+              }}>
+                {syncError ||
+                  'Automatic approval updates enabled'}
+              </Text>
+
+              {!syncError && (
+                <Text style={{
+                  color: '#267344',
+                  fontSize: 12,
+                  marginTop: 4
+                }}>
+                  Results refresh automatically every 5 seconds.
+                </Text>
+              )}
+            </View>
 
             <View style={[s.columns, { flexDirection: wide ? 'row' : 'column' }]}>
               <View style={{ flex: 1 }}>{progress}</View>
