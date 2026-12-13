@@ -1,4 +1,4 @@
-onst { db } = require("../database");
+const { db } = require("../database");
 
 
 // Find one metric by its name

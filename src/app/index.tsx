@@ -21,6 +21,7 @@ import {
 import type { TeamInvitation, PlayerProfile, ProfileInput } from '../services/api';
 import CoachRoster from '../components/CoachRoster';
 import { CoachDashboard } from '../components/CoachAnalytics';
+import CoachApprovals from '../components/CoachApprovals';
 
 function showAlert(title: string, message?: string) {
   if (Platform.OS === 'web') {
@@ -267,7 +268,6 @@ export default function NextRep() {
     'Welcome to NextRep! Testing day is coming up.'
   ]);
   const [announcement, setAnnouncement] = useState('');
-  const [pending, setPending] = useState(7);
 
   const latest = useMemo(() =>
     Object.fromEntries(
@@ -1831,20 +1831,88 @@ export default function NextRep() {
             {logForm}
           </>}
 
-          {page === 'Approvals' &&
-            <Card title="Pending Approvals">
-              <Text style={s.statNumber}>{pending}</Text>
+          
+{page === 'Approvals' && <>
 
-              <Text style={s.muted}>
-                Sample pending results
-              </Text>
+  {teams.length > 1 && (
+    <Card title="Select Team">
 
-              <Btn
-                title="Approve One Demo Result"
-                onPress={() => setPending(p => Math.max(0, p - 1))}
-              />
-            </Card>
-          }
+      <View style={s.pills}>
+
+        {teams.map(team => (
+
+          <TouchableOpacity
+            key={team.id}
+            onPress={() =>
+              handleSelectTeam(team.id)
+            }
+            style={[
+              s.pill,
+              team.id === selectedTeam?.id &&
+                s.pillActive
+            ]}
+          >
+
+            <Text
+              style={[
+                s.pillText,
+                team.id === selectedTeam?.id &&
+                  { color: 'white' }
+              ]}
+            >
+              {team.name}
+            </Text>
+
+          </TouchableOpacity>
+
+        ))}
+
+      </View>
+
+    </Card>
+  )}
+
+  {teamLoading ? (
+
+    <Card title="Pending Approvals">
+      <Text style={s.muted}>
+        Loading team information...
+      </Text>
+    </Card>
+
+  ) : selectedTeam ? (
+
+    <CoachApprovals
+      key={selectedTeam.id}
+      token={token}
+      teamId={selectedTeam.id}
+      teamName={selectedTeam.name}
+      onReviewed={() =>
+        setAnalyticsRevision(
+          current => current + 1
+        )
+      }
+    />
+
+  ) : (
+
+    <Card title="Pending Approvals">
+
+      <Text style={s.muted}>
+        Create or select a team first.
+      </Text>
+
+      <Btn
+        title="Go to Team Management"
+        onPress={() => setPage('Team')}
+      />
+
+    </Card>
+
+  )}
+
+</>}
+
 
           {page === 'Team Analytics' && <>
             {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
