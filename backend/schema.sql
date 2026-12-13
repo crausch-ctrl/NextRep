@@ -1,5 +1,4 @@
-* NextRep PostgreSQL Database Schema */
-
+-- NextRep PostgreSQL Database Schema
 -- Account identity and role. Passwords are stored as hashes.
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
