@@ -183,7 +183,6 @@ const navPlayer = [
   'Log Numbers',
   'Progress',
   'Goals',
-  'Photos',
   'Profile'
 ];
 
@@ -191,12 +190,8 @@ const navCoach = [
   'Dashboard',
   'Team',
   'Roster',
-  'Testing',
   'Approvals',
-  'Team Analytics',
-  'Reports',
-  'Announcements',
-  'Settings'
+  'Team Analytics'
 ];
 function Btn({ title, onPress, outline = false }: { title: string; onPress: () => void; outline?: boolean }) {
   return <TouchableOpacity onPress={onPress} style={[s.button, outline && s.outline]}>
@@ -1671,9 +1666,19 @@ export default function NextRep() {
   return <SafeAreaView style={s.app}>
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
 
-      <View style={[s.sidebar, { width: wide ? 210 : '100%' }]}>
+      <View style={[s.sidebar, { width: wide ? 225 : '100%' }]}>
         <Text style={s.logo}>
           Next<Text style={{ color: '#e24d70' }}>Rep</Text>
+        </Text>
+
+        <Text style={{
+          color: '#a4a9b3',
+          fontSize: 10,
+          fontWeight: '700',
+          letterSpacing: 2,
+          marginBottom: 12
+        }}>
+          {role === 'Player' ? 'ATHLETE PORTAL' : 'COACH PORTAL'}
         </Text>
 
         <ScrollView
@@ -1707,7 +1712,15 @@ export default function NextRep() {
         <View style={s.topbar}>
           <View>
             <Text style={s.heading}>
-              {role === 'Player' ? 'Player Dashboard' : 'Team Dashboard'}
+              {page === 'Home'
+                ? 'Performance Overview'
+                : page === 'Dashboard'
+                  ? 'Team Dashboard'
+                  : page === 'Log Numbers'
+                    ? 'Log Performance'
+                    : page === 'Approvals'
+                      ? 'Performance Approvals'
+                      : page}
             </Text>
 
             <Text style={s.muted}>
@@ -2010,8 +2023,38 @@ export default function NextRep() {
             {selectedTeam ? <CoachDashboard key={selectedTeam.id} token={token}
               teamId={selectedTeam.id} revision={analyticsRevision} />
               : <Card title="Team Dashboard"><Text style={s.muted}>Create a team to see live statistics.</Text></Card>}
-            {roster}
-            <Btn title="Enter Testing Results" onPress={() => setPage('Testing')} />
+            <Card title="Quick Actions">
+              <View style={{
+                flexDirection: wide ? 'row' : 'column',
+                flexWrap: 'wrap',
+                gap: 12
+              }}>
+
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Btn
+                    title="Review Approvals"
+                    onPress={() => setPage('Approvals')}
+                  />
+                </View>
+
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Btn
+                    title="Manage Roster"
+                    outline
+                    onPress={() => setPage('Roster')}
+                  />
+                </View>
+
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Btn
+                    title="Team Analytics"
+                    outline
+                    onPress={() => setPage('Team Analytics')}
+                  />
+                </View>
+
+              </View>
+            </Card>
           </>}
 
           {page === 'Team' && <>
@@ -2291,7 +2334,7 @@ export default function NextRep() {
         </>}
 
         <Text style={s.footer}>
-          NextRep • Frontend + backend integration in progress
+          NextRep • Track. Improve. Compete.
         </Text>
 
       </ScrollView>
@@ -2304,35 +2347,35 @@ const s = StyleSheet.create({
   rosterClaimBox: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#d5d9e1', borderRadius: 9, padding: 12, gap: 10 },
   invitationSuccessBox: { backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 9, padding: 12 },
   invitationErrorBox: { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca', borderRadius: 9, padding: 12 },
-  app: { flex: 1, backgroundColor: '#f4f5f7' },
+  app: { flex: 1, backgroundColor: '#f3f4f6' },
   shell: { flex: 1 },
-  sidebar: { backgroundColor: '#22262b', padding: 13, gap: 12 },
-  logo: { color: 'white', fontWeight: '900', fontSize: 26, marginVertical: 15 },
-  navItem: { paddingVertical: 13, paddingHorizontal: 14, borderRadius: 8 },
-  navActive: { backgroundColor: '#813044' },
-  navText: { color: '#e3e4e8', fontWeight: '600', fontSize: 13 },
+  sidebar: { backgroundColor: '#181b21', padding: 16, gap: 8 },
+  logo: { color: 'white', fontWeight: '900', fontSize: 32, fontStyle: 'italic', marginTop: 12, marginBottom: 2 },
+  navItem: { paddingVertical: 13, paddingHorizontal: 15, borderRadius: 9 },
+  navActive: { backgroundColor: MAROON },
+  navText: { color: '#d1d5db', fontWeight: '600', fontSize: 14 },
   logout: { padding: 12 },
   content: { flex: 1 },
-  contentInner: { padding: 20, gap: 16, maxWidth: 1400, width: '100%', alignSelf: 'center' },
-  topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  heading: { fontSize: 27, fontWeight: '800', color: '#1e232a' },
-  avatar: { backgroundColor: '#823344', color: 'white', borderRadius: 50, overflow: 'hidden', padding: 12, fontWeight: '800' },
-  muted: { color: '#6b7280', fontSize: 13, marginTop: 3 },
-  card: { backgroundColor: 'white', borderRadius: 12, padding: 20, borderWidth: 1, borderColor: '#e6e8ed', gap: 10 },
-  cardTitle: { fontSize: 18, fontWeight: '800', color: '#20242b', marginBottom: 6 },
+  contentInner: { padding: 22, gap: 18, maxWidth: 1350, width: '100%', alignSelf: 'center' },
+  topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 12 },
+  heading: { fontSize: 30, fontWeight: '900', color: '#181b21', letterSpacing: -0.6 },
+  avatar: { backgroundColor: MAROON, color: 'white', borderRadius: 50, overflow: 'hidden', padding: 13, fontWeight: '800' },
+  muted: { color: '#667085', fontSize: 13, lineHeight: 19 },
+  card: { backgroundColor: 'white', borderRadius: 14, padding: 20, borderWidth: 1, borderColor: '#e2e5ea', gap: 12 },
+  cardTitle: { fontSize: 19, fontWeight: '800', color: '#181b21', marginBottom: 4 },
   hello: { fontSize: 15, color: '#323740' },
-  playerName: { fontSize: 23, fontWeight: '800', color: '#20242b' },
+  playerName: { fontSize: 26, fontWeight: '900', color: '#181b21', letterSpacing: -0.4 },
   positive: { color: '#2b9d4b', fontSize: 12, fontWeight: '700' },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat: { flexGrow: 1, flexBasis: 145, backgroundColor: 'white', borderRadius: 11, padding: 17, borderColor: '#e6e8ed', borderWidth: 1, gap: 8 },
-  statNumber: { fontSize: 25, fontWeight: '900', color: '#171b21' },
-  statUnit: { fontSize: 15, fontWeight: '700' },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  stat: { flexGrow: 1, flexBasis: 155, backgroundColor: 'white', borderRadius: 13, padding: 18, borderColor: '#e2e5ea', borderWidth: 1, gap: 9 },
+  statNumber: { fontSize: 30, fontWeight: '900', color: MAROON, letterSpacing: -0.5 },
+  statUnit: { fontSize: 14, color: '#667085', fontWeight: '600' },
   columns: { gap: 12 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
-  pill: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7, backgroundColor: '#f0f1f4' },
+  pill: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 8, backgroundColor: '#f1f3f5' },
   pillActive: { backgroundColor: MAROON },
   pillText: { fontSize: 12, color: '#363a42', fontWeight: '600' },
-  graph: { height: 190, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingTop: 20, paddingBottom: 10, borderBottomWidth: 1, borderColor: '#d9dce2' },
+  graph: { minHeight: 190, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingTop: 20, paddingBottom: 12, borderBottomWidth: 1, borderColor: '#e2e5ea', flexWrap: 'wrap', gap: 8 },
   graphCol: { alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
   graphBar: { width: 25, backgroundColor: MAROON, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
   graphLabel: { fontSize: 11, color: '#646b75' },
@@ -2340,31 +2383,31 @@ const s = StyleSheet.create({
   goalRow: { marginBottom: 13, gap: 6 },
   space: { flexDirection: 'row', justifyContent: 'space-between' },
   bodyBold: { fontWeight: '700', color: '#252a31', fontSize: 13 },
-  track: { height: 11, backgroundColor: '#edf0f3', borderRadius: 9, overflow: 'hidden' },
+  track: { height: 9, backgroundColor: '#f1e5e9', borderRadius: 9, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: MAROON, borderRadius: 9 },
-  activity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#edf0f3', paddingVertical: 11, gap: 10 },
+  activity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#edf0f3', paddingVertical: 14, gap: 12 },
   accent: { color: MAROON, fontSize: 22, fontWeight: '900' },
-  button: { backgroundColor: MAROON, borderRadius: 9, padding: 14, alignItems: 'center', marginTop: 7 },
-  buttonText: { color: 'white', fontSize: 15, fontWeight: '800' },
-  smallButton: { backgroundColor: MAROON, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 14 },
+  button: { backgroundColor: MAROON, borderRadius: 9, padding: 14, alignItems: 'center', marginTop: 5, minHeight: 46, justifyContent: 'center' },
+  buttonText: { color: 'white', fontSize: 14, fontWeight: '700' },
+  smallButton: { backgroundColor: MAROON, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
   smallButtonText: { color: 'white', fontSize: 12, fontWeight: '800' },
   outline: { backgroundColor: 'white', borderColor: MAROON, borderWidth: 1 },
   fieldLabel: { fontSize: 13, color: '#4c525c', marginBottom: 5, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: '#d5d9e1', backgroundColor: 'white', borderRadius: 9, padding: 13, fontSize: 15, color: '#1c2027' },
+  input: { borderWidth: 1, borderColor: '#d9dde4', backgroundColor: '#fafbfc', borderRadius: 9, padding: 13, fontSize: 15, color: '#181b21' },
   footnote: { fontSize: 12, color: '#818895', marginTop: 10 },
-  footer: { textAlign: 'center', color: '#8c929c', fontSize: 12, marginTop: 15 },
+  footer: { textAlign: 'center', color: '#8c929c', fontSize: 11, marginTop: 20, marginBottom: 15 },
   coachStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   coachStat: { flexGrow: 1, flexBasis: 145, backgroundColor: 'white', padding: 20, borderWidth: 1, borderColor: '#e7e9ee', borderRadius: 10, alignItems: 'center', gap: 8 },
   tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#eceef2', paddingVertical: 12 },
   tableHeader: { backgroundColor: '#f5f6f8' },
   tableCell: { width: 85, fontSize: 12, color: '#252a31' },
-  loginRoot: { flex: 1, backgroundColor: '#f6f7f9' },
+  loginRoot: { flex: 1, backgroundColor: '#f3f4f6' },
   loginWrap: { flexGrow: 1 },
-  loginBrand: { backgroundColor: '#202126', padding: 35, justifyContent: 'center', minHeight: 350 },
+  loginBrand: { backgroundColor: '#181b21', padding: 35, justifyContent: 'center', minHeight: 300 },
   logoBig: { color: 'white', fontSize: 57, fontWeight: '900', fontStyle: 'italic' },
   tagline: { color: '#d3d5d9', letterSpacing: 3, fontWeight: '700', marginTop: 14 },
-  motto: { color: 'white', fontSize: 29, fontWeight: '900', fontStyle: 'italic', marginTop: 80, maxWidth: 340 },
-  brandFoot: { color: '#d5d5d7', letterSpacing: 3, marginTop: 65 },
+  motto: { color: 'white', fontSize: 29, fontWeight: '900', fontStyle: 'italic', marginTop: 45, maxWidth: 340 },
+  brandFoot: { color: '#d5d5d7', letterSpacing: 2, marginTop: 35 },
   loginPanel: { padding: 35, justifyContent: 'center', maxWidth: 650, alignSelf: 'center' },
   loginTitle: { fontSize: 33, fontWeight: '900', color: '#15171c', marginBottom: 10 },
   roleRow: { flexDirection: 'row', borderWidth: 1, borderColor: '#e2e4e9', borderRadius: 12, overflow: 'hidden', marginBottom: 25 },
